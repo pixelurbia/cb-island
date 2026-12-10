@@ -75,7 +75,7 @@ Item {
         antialiasing: true
         // Veil: solid white, or a milky layer over the glass.
         color: !shape.glass ? Look.island
-             : shape.glassStyle === 1 ? Qt.rgba(1, 1, 1, 0.42) : Qt.rgba(1, 1, 1, 0.22)
+             : shape.glassStyle === 1 ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(1, 1, 1, 0.16)
         border.width: 1
         border.color: shape.glass ? Qt.rgba(0, 0, 0, 0.10) : Look.hairline
 

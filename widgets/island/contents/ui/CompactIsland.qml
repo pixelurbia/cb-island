@@ -66,7 +66,7 @@ Item {
         radius: height / 2
         // Same veil as the island: solid white, or milky over the glass.
         color: !pill.glass ? Look.island
-             : pill.glassStyle === 1 ? Qt.rgba(1, 1, 1, 0.62) : Qt.rgba(1, 1, 1, 0.40)
+             : pill.glassStyle === 1 ? Qt.rgba(1, 1, 1, 0.48) : Qt.rgba(1, 1, 1, 0.30)
         border.width: 1
         border.color: pill.glass ? Qt.rgba(0, 0, 0, 0.10) : Look.hairline
         scale: area.pressed ? 0.97 : 1
