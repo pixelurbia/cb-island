@@ -187,6 +187,18 @@ Item {
                 visible: page.assistant.messages.length > 0 || page.assistant.busy
                 onClicked: page.assistant.clear()
             }
+            // Open a plain shell (new Konsole tab) in the Ask working folder.
+            IconButton {
+                icon: "utilities-terminal-symbolic"
+                size: 30; iconSize: 15
+                iconColor: Look.text2
+                onClicked: {
+                    page.openError = ""
+                    page.assistant.terminal("shell", Plasmoid.configuration.assistantFolder, function (r) {
+                        if (r && r.error) page.openError = r.error
+                    })
+                }
+            }
         }
     }
 

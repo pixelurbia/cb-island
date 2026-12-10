@@ -26,7 +26,6 @@ KCMUtils.SimpleKCM {
     property alias cfg_askHeight: askHeight.value
     property string cfg_assistantPermission
     property alias cfg_assistantFolder: assistantFolder.text
-    property alias cfg_terminalFolders: terminalFolders.text
     property string askStatus: ""
 
     Helper { id: helper }
@@ -152,13 +151,6 @@ KCMUtils.SimpleKCM {
             from: 236; to: 1400; stepSize: 20
             QQC2.ToolTip.text: i18n("You can also drag the handle at the bottom of the Ask tab.")
             QQC2.ToolTip.visible: hovered
-        }
-        QQC2.TextArea {
-            id: terminalFolders
-            Kirigami.FormData.label: i18n("Terminal folders:")
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
-            Layout.preferredHeight: Kirigami.Units.gridUnit * 4
-            placeholderText: i18n("One folder per line, e.g. ~/Documents/cb-monitor")
         }
         RowLayout {
             QQC2.Button {
