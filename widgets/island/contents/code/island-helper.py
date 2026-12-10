@@ -289,7 +289,7 @@ def ask(argv):
     import shlex
     import subprocess
     opts = {"mode": "cmd", "cmd": "claude -p", "url": "", "model": "", "token": "", "messages": "[]",
-            "session": "", "resume": ""}
+            "session": "", "resume": "", "permission": "", "folder": ""}
     for i in range(0, len(argv) - 1, 2):
         if argv[i].startswith("--") and argv[i][2:] in opts:
             opts[argv[i][2:]] = argv[i + 1]
@@ -344,6 +344,8 @@ def ask(argv):
     is_claude = os.path.basename(exe) == "claude"
     if is_claude and session:
         cmd = cmd + (["--resume", session] if opts["resume"] == "1" else ["--session-id", session])
+    if is_claude and opts["permission"] in ("acceptEdits", "auto", "plan"):
+        cmd = cmd + ["--permission-mode", opts["permission"]]
     elif len(msgs) > 1:
         hist = "\n\n".join(("User: " if m["role"] == "user" else "Assistant: ") + m["content"] for m in msgs[-7:-1])
         question = "Conversation so far:\n" + hist + "\n\nNow answer this (reply in plain text, briefly):\n" + question
@@ -351,9 +353,9 @@ def ask(argv):
     env["PATH"] = os.path.dirname(exe) + os.pathsep + env.get("PATH", "")
     try:
         p = subprocess.run(cmd[:1] and [exe] + cmd[1:] + [question], capture_output=True, text=True,
-                           timeout=300, cwd=HOME, env=env, stdin=subprocess.DEVNULL)
+                           timeout=600, cwd=work_dir(opts["folder"]), env=env, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
-        return out({"error": "no answer after 5 minutes"})
+        return out({"error": "no answer after 10 minutes"})
     text = (p.stdout or "").strip()
     if p.returncode != 0 and not text:
         return out({"error": (p.stderr or f"exit code {p.returncode}").strip()[-400:]})
@@ -365,7 +367,7 @@ def open_session(argv):
     session in a terminal (claude --resume ID) or the Claude desktop app (claude --resume ID --desktop)."""
     import shlex
     import subprocess
-    opts = {"where": "terminal", "session": "", "cmd": "claude"}
+    opts = {"where": "terminal", "session": "", "cmd": "claude", "folder": ""}
     for i in range(0, len(argv) - 1, 2):
         if argv[i].startswith("--") and argv[i][2:] in opts:
             opts[argv[i][2:]] = argv[i + 1]
@@ -394,9 +396,57 @@ def open_session(argv):
             return out({"error": "no terminal app found"})
     env = dict(os.environ)
     env["PATH"] = os.path.dirname(exe) + os.pathsep + env.get("PATH", "")
-    subprocess.Popen(argv_, cwd=HOME, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    folder = work_dir(opts["folder"])
+    if argv_[0].endswith("konsole"):
+        argv_[2] = folder
+    subprocess.Popen(argv_, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
     out({"ok": True})
+
+
+def work_dir(folder):
+    """The folder to run in: the given one if it exists (~ allowed), else the home folder."""
+    f = os.path.expanduser((folder or "").strip()) if folder else ""
+    return f if f and os.path.isdir(f) else HOME
+
+
+def terminal(argv):
+    """term [--folder DIR] [--run claude|shell] [--cmd "claude"]: open a new terminal tab (Konsole) or window."""
+    import shlex
+    import subprocess
+    opts = {"folder": "", "run": "shell", "cmd": "claude"}
+    for i in range(0, len(argv) - 1, 2):
+        if argv[i].startswith("--") and argv[i][2:] in opts:
+            opts[argv[i][2:]] = argv[i + 1]
+    folder = work_dir(opts["folder"])
+    inner = []
+    env = dict(os.environ)
+    if opts["run"] == "claude":
+        try:
+            first = shlex.split(opts["cmd"] or "claude")[0]
+        except (ValueError, IndexError):
+            first = "claude"
+        exe = find_exe(first if os.path.basename(first) == "claude" else "claude")
+        if not exe:
+            return out({"error": "'claude' was not found"})
+        inner = [exe]
+        env["PATH"] = os.path.dirname(exe) + os.pathsep + env.get("PATH", "")
+    k = find_exe("konsole")
+    if k:
+        argv_ = [k, "--new-tab", "--workdir", folder] + (["-e"] + inner if inner else [])
+    else:
+        argv_ = None
+        for term, pre in (("kgx", ["--"]), ("gnome-terminal", ["--"]), ("ptyxis", ["--"]), ("kitty", []),
+                          ("alacritty", ["-e"]), ("wezterm", ["start", "--"]), ("foot", []), ("xterm", ["-e"])):
+            t = find_exe(term)
+            if t:
+                argv_ = [t] + ((pre + inner) if inner else [])
+                break
+        if not argv_:
+            return out({"error": "no terminal app found"})
+    subprocess.Popen(argv_, cwd=folder, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+    out({"ok": True, "folder": folder})
 
 
 # ------------------------------------------------------------------ calendar (ICS)
@@ -639,6 +689,8 @@ if __name__ == "__main__":
             ask(sys.argv[2:])
         elif cmd == "calendar":
             calendar(sys.argv[2:])
+        elif cmd == "term":
+            terminal(sys.argv[2:])
         elif cmd == "open":
             open_session(sys.argv[2:])
         elif cmd == "frame":

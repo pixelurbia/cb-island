@@ -29,10 +29,16 @@ Item {
     }
     function openIn(where, callback) {
         if (!sessionLive) return
-        helper.run(["open", "--where", where, "--session", sessionId,
+        helper.run(["open", "--where", where, "--session", sessionId, "--folder", Plasmoid.configuration.assistantFolder,
                     "--cmd", Plasmoid.configuration.assistantCommand.trim() || "claude"], function (r) {
             if (callback) callback(r)
         })
+    }
+
+    // Open a new terminal tab: run = "shell" or "claude"; folder "" = home.
+    function terminal(run, folder, callback) {
+        helper.run(["term", "--run", run, "--folder", folder || "",
+                    "--cmd", Plasmoid.configuration.assistantCommand.trim() || "claude"], function (r) { if (callback) callback(r) })
     }
 
     signal answered(string text)
@@ -54,7 +60,8 @@ Item {
                       "--token", (c.assistantToken.trim() || c.localServerToken.trim()))
         } else {
             args.push("--cmd", c.assistantCommand.trim() || "claude -p")
-            if (isClaude) args.push("--session", sessionId, "--resume", sessionLive ? "1" : "0")
+            if (isClaude) args.push("--session", sessionId, "--resume", sessionLive ? "1" : "0",
+                                    "--permission", c.assistantPermission, "--folder", c.assistantFolder)
         }
         helper.run(args, function (r) {
             if (mine !== ai.serial) return

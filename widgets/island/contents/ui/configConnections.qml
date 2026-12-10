@@ -24,6 +24,9 @@ KCMUtils.SimpleKCM {
     property alias cfg_assistantModel: assistantModel.text
     property alias cfg_assistantToken: assistantToken.text
     property alias cfg_askHeight: askHeight.value
+    property string cfg_assistantPermission
+    property alias cfg_assistantFolder: assistantFolder.text
+    property alias cfg_terminalFolders: terminalFolders.text
     property string askStatus: ""
 
     Helper { id: helper }
@@ -123,12 +126,39 @@ KCMUtils.SimpleKCM {
             Layout.preferredWidth: Kirigami.Units.gridUnit * 18
             placeholderText: i18n("Blank = use the local server token below")
         }
+        QQC2.ComboBox {
+            id: assistantPermission
+            visible: assistantMode.currentIndex === 0
+            Kirigami.FormData.label: i18n("Claude may:")
+            textRole: "text"; valueRole: "value"
+            model: [
+                { text: i18n("Only answer (no file edits or commands)"), value: "" },
+                { text: i18n("Edit files"), value: "acceptEdits" },
+                { text: i18n("Act, with Claude Code's safety checks (auto)"), value: "auto" }
+            ]
+            Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_assistantPermission))
+            onActivated: page.cfg_assistantPermission = currentValue
+        }
+        QQC2.TextField {
+            id: assistantFolder
+            visible: assistantMode.currentIndex === 0
+            Kirigami.FormData.label: i18n("Working folder:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            placeholderText: i18n("Blank = your home folder (e.g. ~/Documents/project)")
+        }
         QQC2.SpinBox {
             id: askHeight
             Kirigami.FormData.label: i18n("Ask tab height (px):")
             from: 236; to: 1400; stepSize: 20
             QQC2.ToolTip.text: i18n("You can also drag the handle at the bottom of the Ask tab.")
             QQC2.ToolTip.visible: hovered
+        }
+        QQC2.TextArea {
+            id: terminalFolders
+            Kirigami.FormData.label: i18n("Terminal folders:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 4
+            placeholderText: i18n("One folder per line, e.g. ~/Documents/cb-monitor")
         }
         RowLayout {
             QQC2.Button {

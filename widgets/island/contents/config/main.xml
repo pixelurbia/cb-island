@@ -83,6 +83,15 @@
   <entry name="assistantToken" type="String">
    <default></default>
   </entry>
+  <entry name="assistantPermission" type="String">
+   <default></default>
+  </entry>
+  <entry name="assistantFolder" type="String">
+   <default></default>
+  </entry>
+  <entry name="terminalFolders" type="String">
+   <default></default>
+  </entry>
   <entry name="askHeight" type="Int">
    <default>420</default>
   </entry>

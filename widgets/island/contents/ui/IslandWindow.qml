@@ -73,6 +73,7 @@ PlasmaCore.Dialog {
             { id: "system", icon: "speedometer-symbolic", label: "System", accent: Look.indigo }
         ]
         if (assistant !== null) t.push({ id: "ask", icon: "dialog-messages-symbolic", label: "Ask", accent: Look.purple })
+        if (assistant !== null) t.push({ id: "term", icon: "utilities-terminal-symbolic", label: "Terminal", accent: Look.dark })
         if (usage !== null && usage.wanted) t.push({ id: "usage", icon: "office-chart-bar-symbolic", label: "AI Usage", accent: Look.teal })
         if (lyricsOn) t.splice(1, 0, { id: "lyrics", icon: "view-media-lyrics", label: "Lyrics", accent: Look.purple })
         return t
@@ -363,6 +364,7 @@ PlasmaCore.Dialog {
                             case "system": return win.stats !== null ? systemPage : unavailable
                             case "usage": return win.usage !== null ? usagePage : unavailable
                             case "ask": return win.assistant !== null ? askPage : unavailable
+                            case "term": return win.assistant !== null ? termPage : unavailable
                             }
                             return unavailable
                         }
@@ -394,6 +396,7 @@ PlasmaCore.Dialog {
         Component { id: calendarPage; CalendarPage { feed: win.calendar } }
         Component { id: usagePage; UsagePage { usage: win.usage } }
         Component { id: askPage; AskPage { assistant: win.assistant; island: shape } }
+        Component { id: termPage; TerminalPage { assistant: win.assistant } }
         Component { id: systemPage; SystemPage { stats: win.stats } }
         Component {
             id: unavailable

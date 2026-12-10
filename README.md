@@ -56,6 +56,7 @@ notifications) on the left; animated music bars (or a moon for Do Not Disturb) o
 | **Calendar** | A compact month on the left (dots on days with events); the selected day's events on the right with a **Join** button for video meetings. Alerts a few minutes before events. |
 | **System** | CPU (with a mini graph), memory, GPU and network. |
 | **Ask** | Prompt Claude Code, another command-line AI, or a local model, and read the answer in the island. Enter sends, Shift+Enter adds a line. With Claude Code the chat is a real session: **Terminal** or **Claude app** continues it there (`claude --resume`). Drag the handle at the bottom to make the tab taller. |
+| **Terminal** | Open a new Konsole tab with a shell or Claude Code, in your home folder or a saved project folder (Settings → Connections → Terminal folders). |
 | **AI Usage** | Claude Code tokens in the current 5-hour window and the last 7 days, OpenCode replies, and which model your local LM Studio / Ollama server has loaded. |
 
 ### Alerts
@@ -87,6 +88,8 @@ moving Plasma's popups to the top centre.
 | Calendar links | ICS links, one per line. **Proton Calendar:** calendar.proton.me → Settings → Calendars → pick a calendar → Share → "Share with anyone" → copy the link. Google, iCloud, Outlook and Nextcloud ICS links work too. |
 | Alert before events | Minutes before a timed event to alert (0 = off) |
 | Ask tab: AI client | **Command-line client** (default `claude -p`; also `opencode run`, `gemini -p`, `ollama run <model>` …) or an **OpenAI-compatible server** (URL, model, API token), e.g. LM Studio on `http://localhost:1234/v1` |
+| Ask: Claude may | *Only answer* (default), *Edit files*, or *Act with Claude Code's safety checks* (`--permission-mode auto`). The island can't show permission prompts, so the default can't change anything. |
+| Ask: working folder | Where Claude runs (default: home). The Terminal and Claude app buttons resume the chat there. |
 | AI usage | Show Claude Code / OpenCode / local servers; folders (blank = find automatically); local server addresses and API token; your own 5-hour and weekly token budgets for bars and alerts |
 
 Each section has a **Test** button.
