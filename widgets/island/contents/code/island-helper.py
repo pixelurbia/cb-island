@@ -1,0 +1,548 @@
+#!/usr/bin/env python3
+"""CB Island helper: things QML can't do by itself. Prints one JSON object on stdout.
+
+  island-helper.py wallpaper            -> {"path": "/abs/image"} for the current desktop wallpaper
+  island-helper.py usage [--claude-dir D] [--opencode-dir D] [--servers URL|TOKEN,…]
+                                        -> Claude Code + OpenCode usage from their local logs; local LLM servers
+  island-helper.py ask --mode cmd|api [--cmd C] [--url U --model M --token T] --messages JSON
+  island-helper.py calendar URL [URL…]  -> events from ICS links (e.g. Proton Calendar share links)
+
+Only the standard library is used. Nothing is written except a small cache in ~/.cache/cb-island/.
+"""
+import datetime as dt
+import glob
+import json
+import os
+import re
+import sqlite3
+import sys
+import urllib.error
+import urllib.request
+
+HOME = os.path.expanduser("~")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")), "cb-island")
+UTC = dt.timezone.utc
+
+
+def out(obj):
+    sys.stdout.write(json.dumps(obj, separators=(",", ":")))
+    sys.stdout.write("\n")
+
+
+# ------------------------------------------------------------------ wallpaper
+def wallpaper():
+    rc = os.path.join(HOME, ".config", "plasma-org.kde.plasma.desktop-appletsrc")
+    path = ""
+    try:
+        group = ""
+        for line in open(rc, encoding="utf-8", errors="replace"):
+            line = line.strip()
+            if line.startswith("["):
+                group = line
+            elif line.startswith("Image=") and "org.kde.image" in group and "[General]" in group:
+                path = line[6:]
+                break
+    except OSError:
+        pass
+    if path.startswith("file://"):
+        path = path[7:]
+    if os.path.isdir(path):  # a wallpaper package: take its biggest picture
+        pics = glob.glob(os.path.join(path, "contents", "images", "*")) or glob.glob(os.path.join(path, "**", "*.*"), recursive=True)
+        pics = [p for p in pics if p.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".svg"))]
+        path = max(pics, key=os.path.getsize) if pics else ""
+    out({"path": path if os.path.isfile(path) else ""})
+
+
+# ------------------------------------------------------------------ usage
+def parse_ts(s):
+    try:
+        return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except Exception:
+        return None
+
+
+def claude_dirs(override=""):
+    """Where Claude Code keeps transcripts: CLAUDE_CONFIG_DIR (may list several, comma-separated),
+    ~/.claude and ~/.config/claude. Each has a projects/ folder."""
+    cands = []
+    if override:
+        cands += [os.path.expanduser(p.strip()) for p in override.split(",") if p.strip()]
+    else:
+        env = os.environ.get("CLAUDE_CONFIG_DIR", "")
+        cands += [os.path.expanduser(p.strip()) for p in env.split(",") if p.strip()]
+        xdg = os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config"))
+        cands += [os.path.join(HOME, ".claude"), os.path.join(xdg, "claude")]
+    out_, seen = [], set()
+    for c in cands:
+        proj = c if os.path.basename(c.rstrip("/")) == "projects" else os.path.join(c, "projects")
+        real = os.path.realpath(proj)
+        if os.path.isdir(proj) and real not in seen:
+            seen.add(real)
+            out_.append(proj)
+    return out_
+
+
+def claude_usage(now, override=""):
+    """Tokens from Claude Code transcripts, grouped like Claude's limits: the current
+    5-hour window (starting at the first message, hour-floored) and the last 7 days."""
+    week_ago = now - dt.timedelta(days=7)
+    dirs = claude_dirs(override)
+    seen = set()
+    rows = []  # (time, tokens, output, model)
+    for d0 in dirs:
+        for root_, _dirs, files in os.walk(d0):          # includes subagent logs
+            for name in files:
+                if not name.endswith(".jsonl"):
+                    continue
+                f = os.path.join(root_, name)
+                try:
+                    if dt.datetime.fromtimestamp(os.path.getmtime(f), UTC) < week_ago:
+                        continue
+                    with open(f, encoding="utf-8", errors="replace") as fh:
+                        for line in fh:
+                            if '"usage"' not in line:
+                                continue
+                            try:
+                                d = json.loads(line)
+                            except ValueError:
+                                continue
+                            m = d.get("message") if isinstance(d, dict) else None
+                            if not isinstance(m, dict):
+                                continue
+                            u = m.get("usage")
+                            t = parse_ts(str(d.get("timestamp", "")))
+                            if not isinstance(u, dict) or not t or t < week_ago:
+                                continue
+                            key = (m.get("id"), d.get("requestId"))
+                            if key != (None, None) and key in seen:
+                                continue
+                            seen.add(key)
+                            n = lambda k: int(u.get(k) or 0)
+                            tok = n("input_tokens") + n("output_tokens") + n("cache_creation_input_tokens")
+                            rows.append((t, tok, n("output_tokens"), str(m.get("model", ""))))
+                except OSError:
+                    continue
+    rows.sort(key=lambda r: r[0])
+    # 5-hour blocks: a block starts at the hour of its first message and lasts 5 h;
+    # a gap past the block's end starts a new one.
+    block_start = None
+    for t, *_ in rows:
+        if block_start is None or t >= block_start + dt.timedelta(hours=5):
+            block_start = t.replace(minute=0, second=0, microsecond=0)
+    active = block_start is not None and now < block_start + dt.timedelta(hours=5)
+    block = [r for r in rows if active and r[0] >= block_start]
+    today0 = now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+    models = [r[3] for r in rows if r[3] and not r[3].startswith("<")]   # skip "<synthetic>"
+    return {
+        "available": bool(dirs),
+        "dirs": dirs,
+        "blockActive": active,
+        "blockTokens": sum(r[1] for r in block),
+        "blockStart": block_start.isoformat() if active else "",
+        "blockResetsAt": (block_start + dt.timedelta(hours=5)).isoformat() if active else "",
+        "todayTokens": sum(r[1] for r in rows if r[0] >= today0),
+        "weekTokens": sum(r[1] for r in rows),
+        "weekRequests": len(rows),
+        "lastModel": models[-1] if models else "",
+        "daily": [sum(r[1] for r in rows if today0 - dt.timedelta(days=6 - i) <= r[0] < today0 - dt.timedelta(days=5 - i))
+                  for i in range(7)],
+    }
+
+
+def opencode_dir(override=""):
+    if override:
+        return os.path.expanduser(override)
+    return os.path.join(os.environ.get("XDG_DATA_HOME", os.path.join(HOME, ".local", "share")), "opencode")
+
+
+def opencode_usage(now, override=""):
+    """OpenCode keeps messages in opencode.db (newer) or storage/message/*/*.json (older).
+    Only assistant messages are counted; nothing but the message table/files is read."""
+    base = opencode_dir(override)
+    db = os.path.join(base, "opencode.db")
+    store = os.path.join(base, "storage", "message")
+    res = {"available": os.path.isfile(db) or os.path.isdir(store), "dir": base,
+           "weekMessages": 0, "todayMessages": 0, "weekTokens": 0, "lastModel": "", "lastProvider": ""}
+    week_ms = int((now - dt.timedelta(days=7)).timestamp() * 1000)
+    today_ms = int(now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0).timestamp() * 1000)
+    last_t = 0
+
+    def add(j, t):
+        nonlocal last_t
+        if not isinstance(j, dict) or j.get("role") != "assistant" or not t or t < week_ms:
+            return
+        tk = j.get("tokens") or {}
+        res["weekMessages"] += 1
+        try:
+            res["weekTokens"] += int(tk.get("input", 0) or 0) + int(tk.get("output", 0) or 0)
+        except (TypeError, ValueError):
+            pass
+        if t >= today_ms:
+            res["todayMessages"] += 1
+        if t >= last_t:
+            last_t = t
+            res["lastModel"] = j.get("modelID", "") or res["lastModel"]
+            res["lastProvider"] = j.get("providerID", "") or res["lastProvider"]
+
+    if os.path.isfile(db):
+        try:
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+            cols = {r[1] for r in con.execute("pragma table_info(message)")}
+            if {"data", "time_created"} <= cols:
+                for t, data in con.execute("select time_created, data from message where time_created >= ?", (week_ms,)):
+                    try:
+                        add(json.loads(data), t)
+                    except (ValueError, TypeError):
+                        continue
+            else:
+                res["error"] = "unknown OpenCode database layout"
+            con.close()
+        except sqlite3.Error as e:
+            res["error"] = str(e)
+    elif os.path.isdir(store):
+        for f in glob.glob(os.path.join(store, "*", "*.json")):
+            try:
+                if os.path.getmtime(f) * 1000 < week_ms:
+                    continue
+                j = json.load(open(f, encoding="utf-8"))
+                add(j, int(((j.get("time") or {}).get("created")) or 0))
+            except (OSError, ValueError, TypeError):
+                continue
+    return res
+
+
+def local_servers(spec):
+    """Which models a local LLM server has loaded. spec: "url|token,url|token" (token optional).
+    LM Studio (port 1234) and Ollama (11434) are recognised; anything else gets an OpenAI /v1/models probe."""
+    found = []
+    for item in [x.strip() for x in spec.split(",") if x.strip()]:
+        url, _, token = item.partition("|")
+        url = url.rstrip("/")
+        if not re.match(r"^https?://(localhost|127\.0\.0\.1|\[::1\]|[\w.-]+\.local|192\.168\.|10\.)", url):
+            found.append({"url": url, "state": "skipped", "detail": "only local addresses are checked"})
+            continue
+        hdr = {"User-Agent": "cb-island/1.0"}
+        if token:
+            hdr["Authorization"] = "Bearer " + token
+        entry = {"url": url, "state": "offline", "kind": "", "models": []}
+
+        def get(path):
+            req = urllib.request.Request(url + path, headers=hdr)
+            with urllib.request.urlopen(req, timeout=1.5) as r:
+                return json.loads(r.read(2_000_000).decode("utf-8", "replace"))
+        try:
+            try:
+                d = get("/api/ps")                         # Ollama: running models
+                entry.update(kind="Ollama", state="running",
+                             models=[m.get("name", "") for m in d.get("models", [])])
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403):
+                    raise
+                d = get("/api/v0/models")                  # LM Studio: all models with state
+                entry.update(kind="LM Studio", state="running",
+                             models=[m.get("id", "") for m in d.get("data", []) if m.get("state") == "loaded"])
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                entry.update(state="locked", detail="running, needs an API token")
+            else:
+                try:
+                    d = get("/v1/models")
+                    entry.update(state="running", models=[m.get("id", "") for m in d.get("data", [])][:5])
+                except Exception:
+                    entry.update(state="running", detail=f"HTTP {e.code}")
+        except Exception:
+            pass
+        if not entry["kind"]:
+            entry["kind"] = "LM Studio" if ":1234" in url else "Ollama" if ":11434" in url else "Server"
+        found.append(entry)
+    return found
+
+
+def usage(argv):
+    opts = {"claude-dir": "", "opencode-dir": "", "servers": ""}
+    for i in range(0, len(argv) - 1, 2):
+        if argv[i].startswith("--") and argv[i][2:] in opts:
+            opts[argv[i][2:]] = argv[i + 1]
+    now = dt.datetime.now(UTC)
+    out({"claude": claude_usage(now, opts["claude-dir"]),
+         "opencode": opencode_usage(now, opts["opencode-dir"]),
+         "servers": local_servers(opts["servers"]) if opts["servers"] else [],
+         "at": now.isoformat()})
+
+
+# ------------------------------------------------------------------ ask (AI prompt)
+def find_exe(name):
+    """Like `which`, but also looks where user-installed CLIs live; plasmashell's PATH often lacks them."""
+    import shutil
+    extra = [os.path.join(HOME, p) for p in (".local/bin", ".npm-global/bin", ".claude/local", ".bun/bin",
+                                             ".cargo/bin", ".opencode/bin", "bin", ".volta/bin")]
+    extra += glob.glob(os.path.join(HOME, ".nvm", "versions", "node", "*", "bin"))
+    path = os.environ.get("PATH", "") + os.pathsep + os.pathsep.join(extra)
+    return shutil.which(name, path=path)
+
+
+def ask(argv):
+    """Send a conversation to an AI client. Prints {"text": answer} or {"error": ...}.
+    --mode cmd  --cmd "claude -p"           run a CLI with the prompt as its last argument (no shell)
+    --mode api  --url URL --model M --token T   POST to an OpenAI-compatible /chat/completions
+    --messages JSON   [{"role": "user"|"assistant", "content": "..."}, ...] (last one is the question)"""
+    import shlex
+    import subprocess
+    opts = {"mode": "cmd", "cmd": "claude -p", "url": "", "model": "", "token": "", "messages": "[]"}
+    for i in range(0, len(argv) - 1, 2):
+        if argv[i].startswith("--") and argv[i][2:] in opts:
+            opts[argv[i][2:]] = argv[i + 1]
+    try:
+        msgs = [m for m in json.loads(opts["messages"]) if isinstance(m, dict) and m.get("content")]
+    except ValueError:
+        return out({"error": "bad conversation data"})
+    if not msgs:
+        return out({"error": "empty prompt"})
+
+    if opts["mode"] == "api":
+        base = opts["url"].rstrip("/") or "http://localhost:1234/v1"
+        if not base.endswith("/v1"):
+            base += "/v1"
+        hdr = {"Content-Type": "application/json", "User-Agent": "cb-island/1.0"}
+        if opts["token"]:
+            hdr["Authorization"] = "Bearer " + opts["token"]
+        model = opts["model"]
+        try:
+            if not model:   # first model the server offers
+                req = urllib.request.Request(base + "/models", headers=hdr)
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    data = json.loads(r.read().decode("utf-8", "replace")).get("data", [])
+                if not data:
+                    return out({"error": "the server has no model loaded"})
+                model = data[0].get("id", "")
+            body = json.dumps({"model": model, "messages": msgs, "stream": False}).encode()
+            req = urllib.request.Request(base + "/chat/completions", data=body, headers=hdr)
+            with urllib.request.urlopen(req, timeout=300) as r:
+                d = json.loads(r.read().decode("utf-8", "replace"))
+            text = d["choices"][0]["message"].get("content") or ""
+            text = re.sub(r"(?s)^\s*<think>.*?</think>\s*", "", text)   # drop reasoning blocks
+            return out({"text": text.strip(), "model": model})
+        except urllib.error.HTTPError as e:
+            msg = "needs an API token (set it in Connections)" if e.code in (401, 403) else f"HTTP {e.code}"
+            return out({"error": f"{base}: {msg}"})
+        except Exception as e:
+            return out({"error": f"{base}: {e.__class__.__name__}: {e}"[:300]})
+
+    # Command mode: the CLI only sees one prompt, so earlier turns are included as context.
+    try:
+        cmd = shlex.split(opts["cmd"] or "claude -p")
+    except ValueError as e:
+        return out({"error": f"bad command: {e}"})
+    exe = find_exe(cmd[0])
+    if not exe:
+        return out({"error": f"'{cmd[0]}' was not found. Install it or set the full path in Connections."})
+    question = msgs[-1]["content"]
+    if len(msgs) > 1:
+        hist = "\n\n".join(("User: " if m["role"] == "user" else "Assistant: ") + m["content"] for m in msgs[-7:-1])
+        question = "Conversation so far:\n" + hist + "\n\nNow answer this (reply in plain text, briefly):\n" + question
+    env = dict(os.environ)
+    env["PATH"] = os.path.dirname(exe) + os.pathsep + env.get("PATH", "")
+    try:
+        p = subprocess.run(cmd[:1] and [exe] + cmd[1:] + [question], capture_output=True, text=True,
+                           timeout=300, cwd=HOME, env=env, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return out({"error": "no answer after 5 minutes"})
+    text = (p.stdout or "").strip()
+    if p.returncode != 0 and not text:
+        return out({"error": (p.stderr or f"exit code {p.returncode}").strip()[-400:]})
+    out({"text": text, "model": os.path.basename(exe)})
+
+
+# ------------------------------------------------------------------ calendar (ICS)
+def unfold(text):
+    return re.sub(r"\r?\n[ \t]", "", text).splitlines()
+
+
+def parse_dt(value, params):
+    """Returns (aware datetime, all_day)."""
+    tzid = params.get("TZID")
+    if params.get("VALUE") == "DATE" or re.fullmatch(r"\d{8}", value):
+        d = dt.datetime.strptime(value[:8], "%Y%m%d")
+        return d.astimezone(), True  # local midnight
+    utc = value.endswith("Z")
+    d = dt.datetime.strptime(value.rstrip("Z")[:15], "%Y%m%dT%H%M%S")
+    if utc:
+        return d.replace(tzinfo=UTC), False
+    if tzid:
+        try:
+            from zoneinfo import ZoneInfo
+            return d.replace(tzinfo=ZoneInfo(tzid)), False
+        except Exception:
+            pass
+    return d.astimezone(), False
+
+
+def unescape(s):
+    return s.replace("\\n", "\n").replace("\\N", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
+
+
+WD = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+
+
+def expand(start, rule, exdates, win0, win1, limit=400):
+    """Expand the common RRULE forms (DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT, UNTIL, weekly BYDAY)."""
+    r = dict(p.split("=", 1) for p in rule.split(";") if "=" in p)
+    freq = r.get("FREQ", "")
+    step = int(r.get("INTERVAL", "1") or 1)
+    count = int(r["COUNT"]) if "COUNT" in r else None
+    until = parse_dt(r["UNTIL"], {})[0] if "UNTIL" in r else None
+    byday = [WD.index(x[-2:]) for x in r.get("BYDAY", "").split(",") if x[-2:] in WD] if freq == "WEEKLY" else []
+    out_, n, i = [], 0, 0
+    while i < limit:
+        if freq == "DAILY":
+            cands = [start + dt.timedelta(days=i * step)]
+        elif freq == "WEEKLY":
+            base = start + dt.timedelta(weeks=i * step)
+            if byday:
+                monday = base - dt.timedelta(days=base.weekday())
+                cands = sorted(monday + dt.timedelta(days=w) for w in byday)
+                cands = [c for c in cands if c >= start]
+            else:
+                cands = [base]
+        elif freq == "MONTHLY":
+            y, m = divmod(start.month - 1 + i * step, 12)
+            try:
+                cands = [start.replace(year=start.year + y, month=m + 1)]
+            except ValueError:
+                cands = []
+        elif freq == "YEARLY":
+            try:
+                cands = [start.replace(year=start.year + i * step)]
+            except ValueError:
+                cands = []
+        else:
+            return [start]
+        for c in cands:
+            if until and c > until:
+                return out_
+            n += 1
+            if count and n > count:
+                return out_
+            if c not in exdates and win0 <= c <= win1:
+                out_.append(c)
+        if cands and cands[0] > win1:
+            break
+        i += 1
+    return out_
+
+
+def parse_ics(text, cal_name, win0, win1):
+    events, cur, name = [], None, cal_name
+    for line in unfold(text):
+        if ":" not in line:
+            continue
+        head, value = line.split(":", 1)
+        parts = head.split(";")
+        key = parts[0].upper()
+        params = dict(p.split("=", 1) for p in parts[1:] if "=" in p)
+        if key == "X-WR-CALNAME" and not cal_name:
+            name = value
+        if key == "BEGIN" and value == "VEVENT":
+            cur = {"exdates": set()}
+        elif key == "END" and value == "VEVENT" and cur is not None:
+            if "start" in cur:
+                events.append(cur)
+            cur = None
+        elif cur is not None:
+            if key == "DTSTART":
+                cur["start"], cur["allDay"] = parse_dt(value, params)
+            elif key == "DTEND":
+                cur["end"] = parse_dt(value, params)[0]
+            elif key == "SUMMARY":
+                cur["title"] = unescape(value)
+            elif key == "LOCATION":
+                cur["location"] = unescape(value)
+            elif key == "DESCRIPTION":
+                cur["description"] = unescape(value)
+            elif key == "URL":
+                cur["url"] = value
+            elif key == "RRULE":
+                cur["rrule"] = value
+            elif key == "EXDATE":
+                for v in value.split(","):
+                    cur["exdates"].add(parse_dt(v, params)[0])
+            elif key == "STATUS":
+                cur["status"] = value
+    result = []
+    for e in events:
+        if e.get("status") == "CANCELLED":
+            continue
+        dur = (e["end"] - e["start"]) if "end" in e else (dt.timedelta(days=1) if e["allDay"] else dt.timedelta(hours=1))
+        starts = expand(e["start"], e["rrule"], e["exdates"], win0 - dur, win1) if "rrule" in e else [e["start"]]
+        text = " ".join([e.get("location", ""), e.get("description", ""), e.get("url", "")])
+        link = re.search(r"https://[^\s<>\"]*(meet\.google|zoom\.us|teams\.microsoft|meet\.jit\.si|whereby|webex|proton\.me/meet)[^\s<>\"]*", text)
+        for s in starts:
+            if s + dur < win0 or s > win1:
+                continue
+            result.append({
+                "title": e.get("title", "(no title)"),
+                "start": s.isoformat(), "end": (s + dur).isoformat(),
+                "allDay": e["allDay"], "location": e.get("location", ""),
+                "join": link.group(0) if link else "", "calendar": name or "Calendar",
+            })
+    return result
+
+
+def calendar(urls):
+    os.makedirs(CACHE, exist_ok=True)
+    cache_file = os.path.join(CACHE, "calendar.json")
+    now = dt.datetime.now().astimezone()
+    win0 = now.replace(hour=0, minute=0, second=0, microsecond=0) - dt.timedelta(days=35)
+    win1 = win0 + dt.timedelta(days=35 + 70)
+    events, errors = [], []
+    for i, url in enumerate(urls):
+        url = url.strip()
+        if not url:
+            continue
+        if url.startswith("webcal://"):
+            url = "https://" + url[9:]
+        if not url.startswith("https://"):
+            errors.append(f"Link {i + 1} must start with https:// or webcal://")
+            continue
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "cb-island/1.0"})
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                text = resp.read(8_000_000).decode("utf-8", "replace")
+            if "BEGIN:VCALENDAR" not in text:
+                raise ValueError("not an ICS calendar")
+            events += parse_ics(text, "", win0, win1)
+        except Exception as e:  # keep going with the other links
+            errors.append(f"Link {i + 1}: {e.__class__.__name__}: {e}"[:200])
+    events.sort(key=lambda e: e["start"])
+    result = {"events": events, "errors": errors, "fetched": now.isoformat(), "cached": False}
+    if events or not errors:
+        try:
+            with open(cache_file, "w", encoding="utf-8") as fh:
+                json.dump(result, fh)
+        except OSError:
+            pass
+    elif os.path.isfile(cache_file):  # offline: last good copy
+        try:
+            old = json.load(open(cache_file, encoding="utf-8"))
+            old["errors"], old["cached"] = errors, True
+            result = old
+        except (OSError, ValueError):
+            pass
+    out(result)
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    try:
+        if cmd == "wallpaper":
+            wallpaper()
+        elif cmd == "usage":
+            usage(sys.argv[2:])
+        elif cmd == "ask":
+            ask(sys.argv[2:])
+        elif cmd == "calendar":
+            calendar(sys.argv[2:])
+        else:
+            out({"error": "usage: island-helper.py wallpaper|usage|calendar URL..."})
+    except Exception as e:
+        out({"error": f"{e.__class__.__name__}: {e}"})

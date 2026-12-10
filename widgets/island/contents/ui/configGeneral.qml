@@ -1,0 +1,104 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCMUtils
+
+KCMUtils.SimpleKCM {
+    property alias cfg_peekNotifications: peekNotifications.checked
+    property alias cfg_peekTrackChange: peekTrackChange.checked
+    property alias cfg_peekVolume: peekVolume.checked
+    property alias cfg_peekCapsLock: peekCapsLock.checked
+    property alias cfg_islandOnlyNotifications: islandOnly.checked
+    property alias cfg_peekDurationMs: peekDurationMs.value
+    property alias cfg_defaultPage: defaultPage.currentIndex
+    property alias cfg_rememberPage: rememberPage.checked
+    property alias cfg_lyricsEnabled: lyricsEnabled.checked
+    property alias cfg_movePlasmaPopups: movePlasmaPopups.checked
+    property var cfg_ignoredApps: []
+    property var cfg_ignoredAppsDefault: []
+
+    Kirigami.FormLayout {
+
+        QQC2.CheckBox {
+            id: peekNotifications
+            text: i18n("Peek for new notifications")
+            Kirigami.FormData.label: i18n("Peeks:")
+        }
+
+        QQC2.CheckBox {
+            id: peekTrackChange
+            text: i18n("Peek when the song changes")
+            Kirigami.FormData.label: ""
+        }
+
+        QQC2.CheckBox {
+            id: peekVolume
+            text: i18n("Peek when the volume changes")
+        }
+
+        QQC2.CheckBox {
+            id: peekCapsLock
+            text: i18n("Peek when Caps Lock changes")
+        }
+        QQC2.CheckBox {
+            id: islandOnly
+            text: i18n("Show notifications only on the island (turns off Plasma's popups)")
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            visible: islandOnly.checked
+            text: i18n("This keeps Plasma in Do Not Disturb, which hides its popups and sounds; notifications still reach the island and the history. The bell on the island's Notifications tab is the island's own Do Not Disturb. Untick to get Plasma's popups back.")
+        }
+
+        QQC2.SpinBox {
+            id: peekDurationMs
+            from: 2000
+            to: 10000
+            stepSize: 500
+            Kirigami.FormData.label: i18n("Peek duration (ms)")
+        }
+
+        QQC2.ComboBox {
+            id: defaultPage
+            model: [i18n("Media"), i18n("Calendar"), i18n("Timer"), i18n("Notifications")]
+            Kirigami.FormData.label: i18n("Default page")
+        }
+
+        QQC2.CheckBox {
+            id: rememberPage
+            text: i18n("Reopen on the last page")
+            Kirigami.FormData.label: i18n("Pages:")
+        }
+
+        QQC2.CheckBox {
+            id: lyricsEnabled
+            text: i18n("Show synced lyrics")
+            Kirigami.FormData.label: i18n("Lyrics:")
+        }
+
+        QQC2.Label {
+            text: i18n("Sends the song title, artist, album and length to lrclib.net.")
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+        }
+
+        QQC2.CheckBox {
+            id: movePlasmaPopups
+            text: i18n("Show Plasma notification popups at the top centre")
+            Kirigami.FormData.label: i18n("Popups:")
+        }
+
+        QQC2.TextField {
+            placeholderText: "org.telegram.desktop, ..."
+            text: cfg_ignoredApps.join(", ")
+            onTextEdited: {
+                cfg_ignoredApps = text.split(",").map(s => s.trim()).filter(s => s.length);
+            }
+            Kirigami.FormData.label: i18n("Ignored apps")
+        }
+    }
+}

@@ -1,0 +1,355 @@
+import QtQuick
+import QtQuick.Layouts
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.kirigami as Kirigami
+import "adapters"
+import "theme"
+
+// main.qml: root of CB Island. Owns the adapters (media, notifications, timer, volume,
+// Caps Lock, system stats, to-dos, lyrics), the peek queue and the island's state.
+
+PlasmoidItem {
+    id: root
+
+    // "collapsed" | "peek" | "expanded". Not called `state`: every Item already has one.
+    property string islandState: "collapsed"
+
+    function toggle() {
+        if (islandState === "expanded") {
+            islandState = "collapsed"
+        } else {
+            peekQueue.clear()
+            if (!Plasmoid.configuration.rememberPage)
+                root.page = root.defaultPageId
+            islandState = "expanded"
+        }
+    }
+
+    // No hover tooltip: it only said "CB Island", and its window could sit over the pill.
+    toolTipMainText: ""
+    toolTipSubText: ""
+
+    readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+                                    || Plasmoid.formFactor === PlasmaCore.Types.Vertical
+    preferredRepresentation: inPanel ? compactRepresentation : fullRepresentation
+
+    // ---- Adapters ----
+    Loader {
+        id: mediaLoader
+        source: "adapters/MediaAdapter.qml"
+    }
+    readonly property var media: mediaLoader.status === Loader.Ready ? mediaLoader.item : null
+
+    Loader {
+        id: notifyLoader
+        source: "adapters/NotifyAdapter.qml"
+    }
+    readonly property var notify: notifyLoader.status === Loader.Ready ? notifyLoader.item : null
+
+    Loader {
+        id: fullscreenLoader
+        source: "adapters/FullscreenWatcher.qml"
+    }
+
+    Loader {
+        source: "adapters/PopupPosition.qml"
+    }
+    readonly property bool fullscreenActive: fullscreenLoader.item ? fullscreenLoader.item.fullscreenActive : false
+
+    Loader {
+        id: lyricsLoader
+        active: Plasmoid.configuration.lyricsEnabled && root.media !== null
+        source: "adapters/LyricsAdapter.qml"
+        onLoaded: item.media = Qt.binding(function() { return root.media })
+    }
+    readonly property var lyrics: lyricsLoader.status === Loader.Ready ? lyricsLoader.item : null
+
+    TimerState { id: timerState }
+    TodoList { id: todoList }
+    Binding { target: Look; property: "glass"; value: Plasmoid.configuration.glassStyle > 0 && root.wallpaper.length > 0 }
+    Helper { id: helper }
+    CalendarFeed { id: calendarFeed; helper: helper }
+    UsageFeed { id: usageFeed; helper: helper }
+    Assistant { id: assistant; helper: helper }
+
+    // Wallpaper for the glass look (looked up once, then every 10 minutes in case it changes).
+    property string wallpaper: ""
+    function findWallpaper() {
+        if (Plasmoid.configuration.glassStyle === 0) return
+        helper.run(["wallpaper"], function (r) { if (r && r.path !== undefined) root.wallpaper = r.path })
+    }
+    Timer { interval: 600000; repeat: true; running: Plasmoid.configuration.glassStyle > 0; triggeredOnStart: true; onTriggered: root.findWallpaper() }
+
+    Loader { id: volumeLoader; source: "adapters/VolumeAdapter.qml" }
+    readonly property var volume: volumeLoader.status === Loader.Ready ? volumeLoader.item : null
+    Loader { id: keysLoader; source: "adapters/KeyStateAdapter.qml" }
+    readonly property var keys: keysLoader.status === Loader.Ready ? keysLoader.item : null
+    Loader { id: statsLoader; source: "adapters/SystemStats.qml" }
+    readonly property var stats: statsLoader.status === Loader.Ready ? statsLoader.item : null
+
+    // ---- PeekQueue ----
+    PeekQueue {
+        id: peekQueue
+        suppressed: root.fullscreenActive || root.islandState === "expanded" || (root.notify !== null && root.notify.dnd)
+
+        onShown: {
+            if (root.islandState !== "expanded") {
+                root.islandState = "peek"
+            }
+        }
+
+        onHidden: {
+            if (root.islandState === "peek") {
+                root.islandState = "collapsed"
+            }
+        }
+    }
+
+    // ---- Page tracking ----
+    readonly property string defaultPageId: ["media", "calendar", "focus", "notifications"][Plasmoid.configuration.defaultPage] || "media"
+    property string page: defaultPageId
+
+    onLyricsChanged: if (root.page === "lyrics" && root.lyrics === null) root.page = "media"
+
+
+    // ---- Peek signal sources ----
+    Connections {
+        target: root.notify
+        ignoreUnknownSignals: true
+
+        function onNewNotification(appName, appIcon, summary, body, notificationId, desktopEntry) {
+            if (Plasmoid.configuration.peekNotifications
+                    && Plasmoid.configuration.ignoredApps.indexOf(desktopEntry) < 0) {
+                peekQueue.push({
+                    kind: "notification",
+                    priority: 2,
+                    title: Look.plain(summary) || appName,
+                    detail: summary ? (Look.plain(body) || appName) : Look.plain(body),
+                    icon: appIcon,
+                    ttlMs: Plasmoid.configuration.peekDurationMs,
+                    page: "notifications"
+                })
+            }
+        }
+    }
+
+    Connections {
+        target: root.media
+        ignoreUnknownSignals: true
+
+        function onTrackChangedExternally() {
+            if (Plasmoid.configuration.peekTrackChange) {
+                peekQueue.push({
+                    kind: "track",
+                    priority: 3,
+                    title: root.media.title,
+                    detail: root.media.artist,
+                    icon: "media-playback-start-symbolic",
+                    art: root.media.artUrl,
+                    ttlMs: 4000,
+                    page: "media"
+                })
+            }
+        }
+    }
+
+    Connections {
+        target: timerState
+        ignoreUnknownSignals: true
+
+        function onTimerFinished() {
+            peekQueue.push({
+                kind: "timer",
+                priority: 1,
+                title: timerState.phase === "break" ? "Break time" : timerState.phase === "idle" ? "Timer done" : "Back to work",
+                detail: timerState.phase === "break" ? timerState.breakMin + " minutes, then back to focus" : "",
+                icon: "chronometer-symbolic",
+                accent: timerState.phase === "break" ? Look.green : Look.dark,
+                status: "Open",
+                ttlMs: 8000,
+                page: "focus"
+            })
+        }
+
+        function onReminderDue(label) {
+            peekQueue.push({
+                kind: "timer",
+                priority: 1,
+                title: label,
+                detail: "Reminder",
+                icon: "alarm-symbolic",
+                accent: Look.orange,
+                ttlMs: 0,
+                page: "todo"
+            })
+        }
+    }
+
+    Connections {
+        target: calendarFeed
+        function onEventSoon(e) {
+            var mins = Math.max(1, Math.round((e.start.getTime() - Date.now()) / 60000))
+            peekQueue.push({
+                kind: "event", priority: 2,
+                title: e.title,
+                detail: "in " + mins + " min" + (e.location && !e.join ? " · " + e.location : ""),
+                icon: "view-calendar-symbolic",
+                accent: Look.red,
+                status: e.join ? "Join" : "",
+                join: e.join,
+                statusAccent: Look.blue,
+                ttlMs: 8000, page: "calendar"
+            })
+        }
+    }
+
+    Connections {
+        target: usageFeed
+        function onLimitWarning(level, what) {
+            peekQueue.push({
+                kind: "usage", priority: 2,
+                title: "Claude Code at " + level + "%",
+                detail: "of your " + what + " budget",
+                icon: "office-chart-bar-symbolic",
+                accent: level >= 95 ? Look.red : Look.orange,
+                ttlMs: 8000, page: "usage"
+            })
+        }
+    }
+
+    Connections {
+        target: root.volume
+        ignoreUnknownSignals: true
+        function onChangedByUser(percent, muted) {
+            if (!Plasmoid.configuration.peekVolume) return
+            peekQueue.push({
+                kind: "volume", priority: 3,
+                title: muted ? "Muted" : "Volume",
+                detail: root.volume.deviceName,
+                icon: muted ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic",
+                value: muted ? 0 : Math.min(1, percent / 100),
+                ttlMs: 1500, page: "media"
+            })
+        }
+    }
+
+    Connections {
+        target: root.keys
+        ignoreUnknownSignals: true
+        function onCapsToggled(on) {
+            if (!Plasmoid.configuration.peekCapsLock) return
+            peekQueue.push({
+                kind: "capslock", priority: 3,
+                title: "Caps Lock",
+                icon: "input-caps-on-symbolic",
+                status: on ? "On" : "Off",
+                accent: on ? Look.dark : undefined,
+                ttlMs: 1500, page: root.page
+            })
+        }
+    }
+
+    // ---- Hide delays: let the island fade/shrink before its window goes away ----
+    Timer { id: peekHide; interval: 320 }
+    Timer { id: expandHide; interval: 320 }
+    property string prevState: "collapsed"
+    onIslandStateChanged: {
+        if (prevState === "peek" && islandState !== "peek") peekHide.start()
+        if (prevState === "expanded" && islandState !== "expanded") expandHide.start()
+        prevState = islandState
+    }
+
+    // ---- Representations ----
+    compactRepresentation: CompactIsland {
+        id: pill
+        expanded: root.islandState === "expanded"
+        onClicked: root.toggle()
+        media: root.media
+        notify: root.notify
+        timer: timerState
+        glassStyle: Plasmoid.configuration.glassStyle
+        wallpaper: root.wallpaper
+        Component.onCompleted: { islandWindow.visualParent = pill; peekWindow.visualParent = pill }
+    }
+
+    fullRepresentation: Item {
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+        Layout.preferredHeight: Kirigami.Units.gridUnit * 5
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 14
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 3
+
+        CompactIsland {
+            id: testPill
+            anchors.centerIn: parent
+            width: implicitWidth
+            height: implicitHeight
+            expanded: root.islandState === "expanded"
+            onClicked: root.toggle()
+            media: root.media
+            notify: root.notify
+            timer: timerState
+            glassStyle: Plasmoid.configuration.glassStyle
+            wallpaper: root.wallpaper
+            Component.onCompleted: if (!root.inPanel) { islandWindow.visualParent = testPill; peekWindow.visualParent = testPill }
+        }
+    }
+
+    // ---- IslandWindow ----
+    IslandWindow {
+        id: islandWindow
+        location: root.inPanel ? Plasmoid.location : PlasmaCore.Types.Floating
+        media: root.media
+        notify: root.notify
+        timer: timerState
+        lyrics: root.lyrics
+        volume: root.volume
+        todo: todoList
+        stats: root.stats
+        calendar: calendarFeed
+        usage: usageFeed
+        assistant: assistant
+        wallpaper: root.wallpaper
+        page: root.page
+        mode: root.islandState === "expanded" ? "expanded" : "hidden"
+        visible: root.islandState === "expanded" || expandHide.running
+
+        onPageRequested: function(id) { root.page = id }
+        onCloseRequested: root.islandState = "collapsed"
+
+        onVisibleChanged: {
+            if (!visible && root.islandState === "expanded") {
+                root.islandState = "collapsed"
+            }
+        }
+    }
+
+    // ---- Peek window: alerts only, never takes focus ----
+    IslandWindow {
+        id: peekWindow
+        noFocus: true
+        location: islandWindow.location
+        media: root.media
+        notify: root.notify
+        timer: timerState
+        wallpaper: root.wallpaper
+        page: root.page
+        mode: root.islandState === "peek" ? "peek" : "hidden"
+        peekItem: peekQueue.current
+        visible: root.islandState === "peek" || peekHide.running
+
+        onPeekDismissed: peekQueue.dismiss()
+
+        onPeekClicked: {
+            if (peekQueue.current && peekQueue.current.join) {   // meeting alert: clicking joins
+                Qt.openUrlExternally(peekQueue.current.join)
+                peekQueue.dismiss()
+                return
+            }
+            var p = peekQueue.current ? peekQueue.current.page : root.page
+            peekQueue.clear()
+            root.page = p
+            root.islandState = "expanded"
+        }
+    }
+}

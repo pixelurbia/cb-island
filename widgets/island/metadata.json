@@ -1,0 +1,21 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "KPlugin": {
+    "Id": "org.cbmonitor.island",
+    "Name": "CB Island",
+    "Description": "A Dynamic-Island-style status island for the top of your screen: music, notifications, focus timer, reminders, calendar, system stats, AI usage and an Ask box.",
+    "Icon": "preferences-desktop-theme-global",
+    "Category": "Date and Time",
+    "License": "MIT",
+    "Version": "0.2.0",
+    "Authors": [
+      {
+        "Name": "CB Monitor theme"
+      }
+    ]
+  },
+  "X-KDE-PluginInfo-Author": "CB Monitor theme",
+  "X-KDE-PluginInfo-Email": "",
+  "X-KDE-PluginInfo-Name": "org.cbmonitor.island"
+}

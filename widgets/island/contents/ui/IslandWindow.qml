@@ -1,0 +1,407 @@
+import QtQuick
+import QtQuick.Layouts
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import org.kde.kirigami as Kirigami
+import "pages"
+import "parts"
+import "theme"
+
+// IslandWindow: the popup under the pill. It holds one IslandShape that is either an
+// alert ("peek") or the expanded island with tabs. Mouse wheel anywhere on the island
+// (except over a list that can scroll) moves between tabs, one tab per wheel notch.
+
+PlasmaCore.Dialog {
+    id: win
+
+    // noFocus: this window only shows alerts ("peeks"). It is a notification-type window that
+    // can never take keyboard focus, so a popping alert never steals focus from what you're doing.
+    // The opened island is a separate window and does take focus (you clicked it; it has text fields).
+    property bool noFocus: false
+
+    backgroundHints: PlasmaCore.Dialog.NoBackground
+    type: noFocus ? PlasmaCore.Dialog.Notification : PlasmaCore.Dialog.PopupMenu
+    flags: noFocus ? (Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus) : Qt.WindowStaysOnTopHint
+    // Close when you click elsewhere, but not in the first moments after opening: on Wayland the
+    // window can report "inactive" while it is still being shown, which closed it instantly.
+    hideOnWindowDeactivate: false
+    property double openedAt: 0
+    onVisibleChanged: if (visible) {
+        openedAt = Date.now()
+        if (!noFocus) Qt.callLater(function () { win.requestActivate() })   // keyboard for Ask / Reminders
+    }
+    onActiveChanged: {
+        if (!active && !noFocus && mode === "expanded" && Date.now() - openedAt > 600)
+            closeRequested()
+    }
+
+    // ---- inputs ----
+    property var media: null
+    property var notify: null
+    property var timer: null
+    property var lyrics: null
+    property var volume: null
+    property var todo: null
+    property var stats: null
+    property var calendar: null
+    property var usage: null
+    property var assistant: null
+    property string wallpaper: ""
+
+    // Album colours for the wash (Isle tints the island with the cover's hue); artColors lives in mainItem.
+    readonly property color tint: Plasmoid.configuration.albumTint && media !== null && media.playing && artColors.source != ""
+                                  ? artColors.dominant : "transparent"
+    property string mode: "hidden"          // hidden | peek | expanded
+    property var peekItem: null             // { kind, title, detail, icon, art, accent, value, status, page }
+    property string page: "media"
+
+    signal pageRequested(string id)
+    signal peekClicked()
+    signal peekDismissed()
+    signal closeRequested()
+
+    // ---- tabs ----
+    readonly property bool lyricsOn: lyrics !== null && Plasmoid.configuration.lyricsEnabled
+    readonly property var tabs: {
+        var t = [
+            { id: "media", icon: "emblem-music-symbolic", label: "Music", accent: Look.pink },
+            { id: "notifications", icon: "notifications-symbolic", label: "Notifications", accent: Look.blue,
+              badge: notify !== null && notify.count > 0 && !notify.dnd },
+            { id: "focus", icon: "chronometer-symbolic", label: "Focus", accent: Look.green },
+            { id: "todo", icon: "checkbox-symbolic", label: "Reminders", accent: Look.orange },
+            { id: "calendar", icon: "view-calendar-symbolic", label: "Calendar", accent: Look.red },
+            { id: "system", icon: "speedometer-symbolic", label: "System", accent: Look.indigo }
+        ]
+        if (assistant !== null) t.push({ id: "ask", icon: "dialog-messages-symbolic", label: "Ask", accent: Look.purple })
+        if (usage !== null && usage.wanted) t.push({ id: "usage", icon: "office-chart-bar-symbolic", label: "AI Usage", accent: Look.teal })
+        if (lyricsOn) t.splice(1, 0, { id: "lyrics", icon: "view-media-lyrics", label: "Lyrics", accent: Look.purple })
+        return t
+    }
+    function tabIndex(id) {
+        for (var i = 0; i < tabs.length; i++) if (tabs[i].id === id) return i
+        return 0
+    }
+    function step(delta) {
+        var i = (tabIndex(page) + delta + tabs.length) % tabs.length
+        pageRequested(tabs[i].id)
+    }
+
+    mainItem: Item {
+        id: content
+        // Sized for the current state plus room for the shadow, so the see-through part of the
+        // window stays small and doesn't block clicks. (Keeps its size while hiding.)
+        property string frameMode: "peek"
+        width: (frameMode === "expanded" ? shape.fullWidth : shape.peekWidth) + 48
+        height: (frameMode === "expanded" ? shape.fullHeight : shape.peekHeight) + 40
+        Connections {
+            target: win
+            function onModeChanged() { if (win.mode !== "hidden") content.frameMode = win.mode }
+        }
+        Component.onCompleted: if (win.mode !== "hidden") content.frameMode = win.mode
+        focus: true
+
+        Kirigami.ImageColors {
+            id: artColors
+            source: win.media && win.media.hasPlayer ? win.media.artUrl : ""
+        }
+
+        Keys.onEscapePressed: win.closeRequested()
+        Keys.onLeftPressed: win.step(-1)
+        Keys.onRightPressed: win.step(1)
+        Keys.onPressed: function(event) {
+            if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Tab) { win.step(1); event.accepted = true }
+            else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Backtab) { win.step(-1); event.accepted = true }
+            else if ((event.modifiers & Qt.ControlModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+                var i = event.key - Qt.Key_1
+                if (i < win.tabs.length) win.pageRequested(win.tabs[i].id)
+                event.accepted = true
+            }
+        }
+
+        // Wheel: one tab per notch (120 units), at most one change every 200 ms.
+        property real wheelAcc: 0
+        property double lastWheel: 0
+        function wheel(dy) {
+            if (win.mode !== "expanded") return
+            wheelAcc += dy
+            if (Math.abs(wheelAcc) < 120 || Date.now() - lastWheel < 200) return
+            win.step(wheelAcc > 0 ? -1 : 1)
+            wheelAcc = 0
+            lastWheel = Date.now()
+        }
+
+        IslandShape {
+            id: shape
+            anchors.fill: parent
+            anchors.topMargin: 8
+            mode: win.mode
+            glassStyle: Plasmoid.configuration.glassStyle
+            wallpaper: win.wallpaper
+            tint: win.tint
+
+            // Wheel catcher behind everything: anything that doesn't take the wheel itself
+            // (lists that can scroll do) passes it down to here.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.NoButton
+                onWheel: function(wheel) {
+                    content.wheel(wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : -wheel.angleDelta.x)
+                    wheel.accepted = true
+                }
+            }
+
+            // ================= PEEK (alert) =================
+            Item {
+                anchors.fill: parent
+                visible: win.mode === "peek"
+
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: function(m) { m.button === Qt.RightButton ? win.peekDismissed() : win.peekClicked() }
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 9
+                    anchors.rightMargin: 16
+                    spacing: 10
+
+                    // Badge: cover art, or an icon on a tinted circle.
+                    Item {
+                        Layout.preferredWidth: 34; Layout.preferredHeight: 34
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: win.peekItem && win.peekItem.accent ? win.peekItem.accent : Look.surface1
+                            visible: !peekArt.visible
+                        }
+                        Kirigami.Icon {
+                            anchors.centerIn: parent
+                            width: 18; height: 18
+                            visible: !peekArt.visible
+                            source: win.peekItem ? win.peekItem.icon : ""
+                            isMask: !!(win.peekItem && win.peekItem.kind !== "notification")
+                            color: win.peekItem && (win.peekItem.statusAccent || win.peekItem.accent) ? Look.inverse : Look.text
+                        }
+                        Rectangle {
+                            id: peekArt
+                            anchors.fill: parent
+                            radius: 9
+                            clip: true
+                            color: Look.surface2
+                            visible: !!(win.peekItem && win.peekItem.art) && artImg.status === Image.Ready
+                            Image {
+                                id: artImg
+                                anchors.fill: parent
+                                source: win.peekItem && win.peekItem.art ? win.peekItem.art : ""
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: win.peekItem ? win.peekItem.title : ""
+                            textFormat: Text.PlainText
+                            font.pixelSize: 14; font.weight: Font.DemiBold
+                            color: Look.text
+                            elide: Text.ElideRight; maximumLineCount: 1
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            text: win.peekItem && win.peekItem.detail ? win.peekItem.detail : ""
+                            textFormat: Text.PlainText
+                            font.pixelSize: 12
+                            color: Look.text2
+                            elide: Text.ElideRight; maximumLineCount: 1
+                        }
+                    }
+
+                    // Right side: a level (volume) or a status pill (Caps Lock "On").
+                    LevelBar {
+                        visible: !!(win.peekItem && win.peekItem.value !== undefined)
+                        Layout.preferredWidth: 84
+                        value: win.peekItem && win.peekItem.value !== undefined ? win.peekItem.value : 0
+                        fill: win.peekItem && win.peekItem.accent ? win.peekItem.accent : Look.text
+                    }
+                    Text {
+                        visible: !!(win.peekItem && win.peekItem.value !== undefined)
+                        text: win.peekItem && win.peekItem.value !== undefined ? Math.round(win.peekItem.value * 100) + "%" : ""
+                        font.pixelSize: 14; font.weight: Font.DemiBold; font.features: Look.tnum
+                        color: Look.text
+                        Layout.preferredWidth: 38
+                        horizontalAlignment: Text.AlignRight
+                    }
+                    Rectangle {
+                        visible: !!(win.peekItem && win.peekItem.status)
+                        Layout.preferredHeight: 22
+                        Layout.preferredWidth: statusText.implicitWidth + 20
+                        radius: height / 2
+                        color: win.peekItem && (win.peekItem.statusAccent || win.peekItem.accent) ? (win.peekItem.statusAccent || win.peekItem.accent) : Look.surface2
+                        Text {
+                            id: statusText
+                            anchors.centerIn: parent
+                            text: win.peekItem && win.peekItem.status ? win.peekItem.status : ""
+                            font.pixelSize: 12; font.weight: Font.DemiBold
+                            color: win.peekItem && (win.peekItem.statusAccent || win.peekItem.accent) ? Look.inverse : Look.text
+                        }
+                    }
+                }
+            }
+
+            // ================= EXPANDED =================
+            Item {
+                anchors.fill: parent
+                visible: win.mode === "expanded"
+
+                // Header: tabs on the left, live status on the right.
+                Item {
+                    id: header
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.leftMargin: 14; anchors.rightMargin: 16; anchors.topMargin: 8
+                    height: 30
+
+                    TabBar {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        model: win.tabs
+                        current: win.page
+                        colorful: Plasmoid.configuration.colorfulTabs
+                        onPicked: function(id) { win.pageRequested(id) }
+                    }
+
+                    Row {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 10
+
+                        MusicBars {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: win.media !== null && win.media.playing
+                            playing: visible
+                            barHeight: 12
+                        }
+                        Row {   // running timer: mini ring + time left
+                            visible: win.timer !== null && (win.timer.running || win.timer.remainingMs > 0)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 5
+                            Ring {
+                                width: 14; height: 14; lineWidth: 2.5
+                                anchors.verticalCenter: parent.verticalCenter
+                                value: win.timer && win.timer.durationMs > 0 ? win.timer.remainingMs / win.timer.durationMs : 0
+                                color: win.timer && win.timer.phase === "break" ? Look.green : Look.text
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: {
+                                    if (!win.timer) return ""
+                                    var s = Math.ceil(win.timer.remainingMs / 1000)
+                                    return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2)
+                                }
+                                font.pixelSize: 13; font.weight: Font.Normal; font.features: Look.tnum
+                                color: Look.text
+                            }
+                        }
+                        Kirigami.Icon {   // Do Not Disturb
+                            visible: win.notify !== null && win.notify.dnd
+                            width: 14; height: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: "notifications-disabled-symbolic"; isMask: true
+                            color: Look.indigo
+                        }
+                        Text {
+                            id: headerClock
+                            anchors.verticalCenter: parent.verticalCenter
+                            property date now: new Date()
+                            text: Qt.formatTime(now, Qt.locale().timeFormat(Locale.ShortFormat))
+                            font.pixelSize: 13; font.weight: Font.Normal; font.features: Look.tnum
+                            color: Look.text
+                            Timer {
+                                interval: 10000; repeat: true
+                                running: win.mode === "expanded"
+                                triggeredOnStart: true
+                                onTriggered: headerClock.now = new Date()
+                            }
+                        }
+                    }
+                }
+
+                // Page area, with Isle's sideways slide + fade on tab change.
+                Item {
+                    id: pageArea
+                    anchors.top: header.bottom; anchors.topMargin: 8
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    anchors.leftMargin: 20; anchors.rightMargin: 20; anchors.bottomMargin: 18
+                    clip: true
+
+                    property int lastIndex: 0
+                    property int dir: 1
+
+                    Loader {
+                        id: pageLoader
+                        width: pageArea.width
+                        height: pageArea.height
+                        active: win.mode === "expanded"
+                        sourceComponent: {
+                            switch (win.page) {
+                            case "media": return win.media !== null ? mediaPage : unavailable
+                            case "lyrics": return win.lyrics !== null && win.media !== null ? lyricsPage : unavailable
+                            case "notifications": return win.notify !== null ? notifPage : unavailable
+                            case "focus": return win.timer !== null ? focusPage : unavailable
+                            case "todo": return todoPage
+                            case "calendar": return calendarPage
+                            case "system": return win.stats !== null ? systemPage : unavailable
+                            case "usage": return win.usage !== null ? usagePage : unavailable
+                            case "ask": return win.assistant !== null ? askPage : unavailable
+                            }
+                            return unavailable
+                        }
+                        onLoaded: slideIn.restart()
+                    }
+                    ParallelAnimation {
+                        id: slideIn
+                        NumberAnimation { target: pageLoader; property: "x"; from: 48 * pageArea.dir; to: 0; duration: Look.pageSlide; easing.type: Easing.OutCubic }
+                        NumberAnimation { target: pageLoader; property: "opacity"; from: 0; to: 1; duration: Look.pageSlide; easing.type: Easing.OutCubic }
+                    }
+                    Connections {
+                        target: win
+                        function onPageChanged() {
+                            var i = win.tabIndex(win.page)
+                            pageArea.dir = i >= pageArea.lastIndex ? 1 : -1
+                            pageArea.lastIndex = i
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- pages ----
+        Component { id: mediaPage; MediaPage { media: win.media; volume: win.volume } }
+        Component { id: lyricsPage; LyricsPage { lyrics: win.lyrics; media: win.media } }
+        Component { id: notifPage; NotificationsPage { notify: win.notify } }
+        Component { id: focusPage; TimerPage { timer: win.timer } }
+        Component { id: todoPage; TodoPage { todo: win.todo; timer: win.timer } }
+        Component { id: calendarPage; CalendarPage { feed: win.calendar } }
+        Component { id: usagePage; UsagePage { usage: win.usage } }
+        Component { id: askPage; AskPage { assistant: win.assistant } }
+        Component { id: systemPage; SystemPage { stats: win.stats } }
+        Component {
+            id: unavailable
+            Item {
+                Text {
+                    anchors.centerIn: parent
+                    text: "Not available"
+                    font.pixelSize: 14; font.weight: Font.Medium
+                    color: Look.text3
+                }
+            }
+        }
+    }
+}

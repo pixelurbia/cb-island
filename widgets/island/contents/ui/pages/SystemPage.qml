@@ -1,0 +1,111 @@
+import QtQuick
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import "../parts"
+import "../theme"
+
+// SystemPage: CPU (with a short history), memory, GPU and network as four cards.
+// Sensors only run while this page is open.
+Item {
+    id: page
+    required property var stats
+
+    Component.onCompleted: stats.active = true
+    Component.onDestruction: stats.active = false
+
+    function tint(p) { return p >= 90 ? Look.red : p >= 75 ? Look.orange : Look.text }
+
+    GridLayout {
+        anchors.fill: parent
+        columns: 2
+        rowSpacing: 8; columnSpacing: 8
+
+        Repeater {
+            model: [
+                { key: "cpu", label: "CPU", icon: "cpu-symbolic" },
+                { key: "ram", label: "Memory", icon: "memory-symbolic" },
+                { key: "gpu", label: "GPU", icon: "video-display-symbolic" },
+                { key: "net", label: "Network", icon: "network-wired-symbolic" }
+            ]
+            Rectangle {
+                id: card
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: Look.radiusCard
+                color: Look.surface1
+                border.width: Look.glass ? 1 : 0
+                border.color: Look.paneEdge
+
+                readonly property real pct: modelData.key === "cpu" ? page.stats.cpu
+                                          : modelData.key === "ram" ? page.stats.ram
+                                          : modelData.key === "gpu" ? page.stats.gpu : -1
+                readonly property string big: modelData.key === "net" ? "↓ " + page.stats.rate(page.stats.downKiBs)
+                                            : modelData.key === "gpu" && !page.stats.hasGpu ? "—"
+                                            : Math.round(pct) + "%"
+                readonly property string small: modelData.key === "ram" ? page.stats.ramUsedGiB + " / " + page.stats.ramTotalGiB + " GB"
+                                              : modelData.key === "net" ? "↑ " + page.stats.rate(page.stats.upKiBs)
+                                              : modelData.key === "gpu" && !page.stats.hasGpu ? "not reported" : ""
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Text {
+                            text: card.modelData.label
+                            font.pixelSize: 12; font.weight: Font.DemiBold
+                            color: Look.text2
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            text: card.small
+                            font.pixelSize: 11; font.weight: Font.Medium; font.features: Look.tnum
+                            color: Look.text3
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Text {
+                            text: card.big
+                            font.pixelSize: 18; font.weight: Font.Normal; font.features: Look.tnum
+                            color: card.pct >= 0 ? page.tint(card.pct) : Look.text
+                        }
+                        // CPU gets a sparkline; the others a level bar.
+                        Canvas {
+                            id: spark
+                            visible: card.modelData.key === "cpu"
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 22
+                            property var data: page.stats.cpuHistory
+                            onDataChanged: requestPaint()
+                            onWidthChanged: requestPaint()
+                            onPaint: {
+                                var ctx = getContext("2d"); ctx.reset()
+                                var d = data || []
+                                if (d.length < 2) return
+                                ctx.strokeStyle = Look.text; ctx.lineWidth = 1.5; ctx.lineJoin = "round"
+                                ctx.beginPath()
+                                for (var i = 0; i < d.length; i++) {
+                                    var x = width * i / 29, y = height - 1 - (height - 2) * Math.min(100, d[i]) / 100
+                                    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)
+                                }
+                                ctx.stroke()
+                            }
+                        }
+                        LevelBar {
+                            visible: card.modelData.key === "ram" || (card.modelData.key === "gpu" && page.stats.hasGpu)
+                            Layout.fillWidth: true
+                            value: card.pct / 100
+                            fill: page.tint(card.pct)
+                        }
+                        Item { visible: card.modelData.key === "net" || (card.modelData.key === "gpu" && !page.stats.hasGpu); Layout.fillWidth: true }
+                    }
+                }
+            }
+        }
+    }
+}

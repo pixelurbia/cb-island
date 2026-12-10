@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "CB Monitor theme"
+            }
+        ],
+        "Category": "Containments",
+        "Description": "A panel without a background, for the CB Island",
+        "Icon": "user-desktop",
+        "Id": "org.cbmonitor.islandpanel",
+        "License": "MIT",
+        "Name": "CB Island Panel",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-ContainmentType": "Panel"
+}

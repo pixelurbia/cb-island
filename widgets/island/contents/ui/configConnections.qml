@@ -1,0 +1,241 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCMUtils
+import "adapters"
+
+KCMUtils.SimpleKCM {
+    id: page
+    property alias cfg_calendarUrls: urls.text
+    property alias cfg_eventAlertMinutes: alertMinutes.value
+    property alias cfg_usageClaude: usageClaude.checked
+    property alias cfg_usageOpenCode: usageOpenCode.checked
+    property alias cfg_usageBlockBudgetK: blockBudget.value
+    property alias cfg_usageWeekBudgetK: weekBudget.value
+    property alias cfg_usageLocal: usageLocal.checked
+    property alias cfg_localServers: localServers.text
+    property alias cfg_localServerToken: serverToken.text
+    property alias cfg_claudeDir: claudeDir.text
+    property alias cfg_opencodeDir: opencodeDir.text
+    property alias cfg_assistantMode: assistantMode.currentIndex
+    property alias cfg_assistantCommand: assistantCommand.text
+    property alias cfg_assistantUrl: assistantUrl.text
+    property alias cfg_assistantModel: assistantModel.text
+    property alias cfg_assistantToken: assistantToken.text
+    property string askStatus: ""
+
+    Helper { id: helper }
+    property string calStatus: ""
+    property string usageStatus: ""
+
+    Kirigami.FormLayout {
+        // ---------------- Proton Calendar ----------------
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Proton Calendar")
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            text: i18n("Proton Calendar is end-to-end encrypted and has no CalDAV, so the island reads a share link instead:\n1. Open calendar.proton.me → Settings → Calendars.\n2. Pick a calendar → Share → \"Share with anyone\" → Create link (full view) → Copy.\n3. Paste it below. One link per line; other calendars' .ics / webcal links work too.")
+        }
+        QQC2.TextArea {
+            id: urls
+            Kirigami.FormData.label: i18n("Calendar links:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 24
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 4
+            placeholderText: "https://calendar.proton.me/api/calendar/v1/url/…/calendar.ics?CacheKey=…&PassphraseKey=…"
+            wrapMode: TextEdit.WrapAnywhere
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("Anyone with a link can read that calendar, so keep it private. It is stored in Plasma's widget settings file in your home folder and is only sent to Proton.")
+        }
+        RowLayout {
+            QQC2.Button {
+                text: i18n("Test links")
+                icon.name: "view-refresh"
+                enabled: urls.text.trim().length > 0
+                onClicked: {
+                    page.calStatus = i18n("Checking…")
+                    helper.run(["calendar"].concat(urls.text.split(/\s+/).filter(function (u) { return u.length > 8 })), function (r) {
+                        if (!r || r.error) { page.calStatus = "✗ " + (r ? r.error : "no answer"); return }
+                        var msg = r.events.length + " " + i18n("events found")
+                        if (r.errors.length) msg += " — " + r.errors.join("; ")
+                        page.calStatus = (r.errors.length ? "⚠ " : "✓ ") + msg
+                    })
+                }
+            }
+            QQC2.Label { text: page.calStatus; wrapMode: Text.Wrap; Layout.maximumWidth: Kirigami.Units.gridUnit * 16 }
+        }
+        QQC2.SpinBox {
+            id: alertMinutes
+            Kirigami.FormData.label: i18n("Alert before events (min):")
+            from: 0; to: 60
+        }
+
+        // ---------------- Ask (AI client) ----------------
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Ask tab: AI client")
+        }
+        QQC2.ComboBox {
+            id: assistantMode
+            Kirigami.FormData.label: i18n("Send prompts to:")
+            model: [i18n("A command-line client"), i18n("An OpenAI-compatible server (LM Studio, Ollama…)")]
+        }
+        QQC2.TextField {
+            id: assistantCommand
+            visible: assistantMode.currentIndex === 0
+            Kirigami.FormData.label: i18n("Command:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            placeholderText: "claude -p"
+        }
+        QQC2.Label {
+            visible: assistantMode.currentIndex === 0
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("Your prompt is added as the last argument (never through a shell). Examples: \"claude -p\" (Claude Code), \"opencode run\", \"gemini -p\", \"ollama run llama3\". Claude Code runs in your home folder with its normal permissions and uses your Claude plan.")
+        }
+        QQC2.TextField {
+            id: assistantUrl
+            visible: assistantMode.currentIndex === 1
+            Kirigami.FormData.label: i18n("Server:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            placeholderText: "http://localhost:1234/v1"
+        }
+        QQC2.TextField {
+            id: assistantModel
+            visible: assistantMode.currentIndex === 1
+            Kirigami.FormData.label: i18n("Model:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            placeholderText: i18n("Blank = the server's loaded model")
+        }
+        Kirigami.PasswordField {
+            id: assistantToken
+            visible: assistantMode.currentIndex === 1
+            Kirigami.FormData.label: i18n("API token:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            placeholderText: i18n("Blank = use the local server token below")
+        }
+        RowLayout {
+            QQC2.Button {
+                text: i18n("Test")
+                icon.name: "dialog-messages"
+                onClicked: {
+                    page.askStatus = i18n("Asking…")
+                    var args = ["ask", "--mode", assistantMode.currentIndex === 1 ? "api" : "cmd",
+                                "--messages", JSON.stringify([{ role: "user", content: "Reply with just the word: ready" }])]
+                    if (assistantMode.currentIndex === 1)
+                        args.push("--url", assistantUrl.text.trim(), "--model", assistantModel.text.trim(),
+                                  "--token", assistantToken.text.trim() || serverToken.text.trim())
+                    else
+                        args.push("--cmd", assistantCommand.text.trim() || "claude -p")
+                    helper.run(args, function (r) {
+                        page.askStatus = !r ? "✗ no answer" : r.error ? "✗ " + r.error : "✓ " + (r.model ? r.model + ": " : "") + String(r.text).slice(0, 80)
+                    })
+                }
+            }
+            QQC2.Label { text: page.askStatus; wrapMode: Text.Wrap; Layout.maximumWidth: Kirigami.Units.gridUnit * 16 }
+        }
+
+        // ---------------- AI usage ----------------
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("AI agent usage")
+        }
+        QQC2.CheckBox {
+            id: usageClaude
+            Kirigami.FormData.label: i18n("Show:")
+            text: i18n("Claude Code")
+        }
+        QQC2.TextField {
+            id: claudeDir
+            Kirigami.FormData.label: i18n("Claude Code folder:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            enabled: usageClaude.checked
+            placeholderText: i18n("Automatic ($CLAUDE_CONFIG_DIR, ~/.claude, ~/.config/claude)")
+        }
+        QQC2.CheckBox {
+            id: usageOpenCode
+            text: i18n("OpenCode")
+        }
+        QQC2.TextField {
+            id: opencodeDir
+            Kirigami.FormData.label: i18n("OpenCode data folder:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            enabled: usageOpenCode.checked
+            placeholderText: i18n("Automatic (~/.local/share/opencode)")
+        }
+        QQC2.CheckBox {
+            id: usageLocal
+            text: i18n("Local LLM servers (LM Studio, Ollama): show the loaded model")
+        }
+        QQC2.TextField {
+            id: localServers
+            Kirigami.FormData.label: i18n("Server addresses:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            enabled: usageLocal.checked
+            placeholderText: "http://localhost:1234, http://localhost:11434"
+        }
+        Kirigami.PasswordField {
+            id: serverToken
+            Kirigami.FormData.label: i18n("Server API token:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            enabled: usageLocal.checked
+            placeholderText: i18n("Only if the server asks for one (LM Studio → Developer → API tokens)")
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("Usage is counted from the agents' own log files on this computer; nothing is sent anywhere. Local servers are only asked which model is loaded, and only at local addresses; the token is stored in Plasma's widget settings. Anthropic doesn't publish plan limits in tokens, so set your own budgets to get bars and 80 % / 95 % alerts (0 = no budget).")
+        }
+        QQC2.SpinBox {
+            id: blockBudget
+            Kirigami.FormData.label: i18n("5-hour budget (thousand tokens):")
+            from: 0; to: 100000; stepSize: 100
+        }
+        QQC2.SpinBox {
+            id: weekBudget
+            Kirigami.FormData.label: i18n("Weekly budget (thousand tokens):")
+            from: 0; to: 1000000; stepSize: 1000
+        }
+        RowLayout {
+            QQC2.Button {
+                text: i18n("Read usage now")
+                icon.name: "view-refresh"
+                onClicked: {
+                    page.usageStatus = i18n("Reading…")
+                    var a = ["usage"]
+                    if (usageClaude.checked && claudeDir.text.trim()) a.push("--claude-dir", claudeDir.text.trim())
+                    if (usageOpenCode.checked && opencodeDir.text.trim()) a.push("--opencode-dir", opencodeDir.text.trim())
+                    if (usageLocal.checked) {
+                        var tok = serverToken.text.trim()
+                        var list = localServers.text.split(/[\s,]+/).filter(function (u) { return u.length > 6 })
+                        if (list.length) a.push("--servers", list.map(function (u) { return tok ? u + "|" + tok : u }).join(","))
+                    }
+                    helper.run(a, function (r) {
+                        if (!r || r.error) { page.usageStatus = "✗ " + (r ? r.error : "no answer"); return }
+                        var parts = []
+                        if (r.claude.available) parts.push("Claude Code: " + Math.round(r.claude.blockTokens / 1000) + "K in this 5-hour window, " + Math.round(r.claude.weekTokens / 1000) + "K this week")
+                        else parts.push("Claude Code: no logs found")
+                        if (r.opencode.available) parts.push("OpenCode: " + r.opencode.weekMessages + " replies this week")
+                        else parts.push("OpenCode: no data found in " + r.opencode.dir)
+                        for (var i = 0; i < (r.servers || []).length; i++) {
+                            var sv = r.servers[i]
+                            parts.push(sv.kind + " (" + sv.url + "): " + (sv.state === "running" ? (sv.models.length ? sv.models.join(", ") : "running, no model loaded")
+                                                                           : sv.state === "locked" ? "running, needs an API token" : sv.detail || "not running"))
+                        }
+                        page.usageStatus = "✓ " + parts.join("\n")
+                    })
+                }
+            }
+            QQC2.Label { text: page.usageStatus; wrapMode: Text.Wrap; Layout.maximumWidth: Kirigami.Units.gridUnit * 16 }
+        }
+    }
+}

@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+ <kcfgfile name=""/>
+ <group name="General">
+  <entry name="use24h" type="Bool">
+   <label>Use 24-hour clock</label>
+   <default>false</default>
+  </entry>
+  <entry name="showSeconds" type="Bool">
+   <label>Show seconds when expanded</label>
+   <default>false</default>
+  </entry>
+  <entry name="peekNotifications" type="Bool">
+   <label>Peek for notifications</label>
+   <default>true</default>
+  </entry>
+  <entry name="peekTrackChange" type="Bool">
+   <label>Peek for track changes</label>
+   <default>true</default>
+  </entry>
+  <entry name="peekDurationMs" type="Int">
+   <label>Default peek duration in milliseconds</label>
+   <default>4000</default>
+  </entry>
+  <entry name="ignoredApps" type="StringList">
+   <label>App desktop files to ignore for peeks</label>
+   <default></default>
+  </entry>
+   <entry name="defaultPage" type="Int">
+    <label>Default expanded page</label>
+    <default>0</default>
+   </entry>
+  <entry name="rememberPage" type="Bool">
+   <label>Remember last page between expansions</label>
+   <default>true</default>
+  </entry>
+  <entry name="timerPresets" type="String">
+   <label>Timer presets in minutes, comma-separated</label>
+   <default>5,15,25,50</default>
+  </entry>
+  <entry name="reminders" type="String">
+   <label>Reminders as JSON array</label>
+   <default>[]</default>
+  </entry>
+  <entry name="lyricsEnabled" type="Bool">
+   <label>Enable synced lyrics (sends track info to lrclib.net)</label>
+   <default>false</default>
+  </entry>
+   <entry name="movePlasmaPopups" type="Bool">
+    <label>Move Plasma notification popups to top centre</label>
+    <default>false</default>
+   </entry>
+   <entry name="peekVolume" type="Bool">
+   <default>true</default>
+  </entry>
+  <entry name="peekCapsLock" type="Bool">
+   <default>true</default>
+  </entry>
+  <entry name="islandOnlyNotifications" type="Bool">
+   <default>true</default>
+  </entry>
+  <entry name="islandDnd" type="Bool">
+   <default>false</default>
+  </entry>
+  <entry name="plasmaDndByIsland" type="Bool">
+   <default>false</default>
+  </entry>
+  <entry name="assistantMode" type="Int">
+   <default>0</default>
+  </entry>
+  <entry name="assistantCommand" type="String">
+   <default>claude -p</default>
+  </entry>
+  <entry name="assistantUrl" type="String">
+   <default>http://localhost:1234/v1</default>
+  </entry>
+  <entry name="assistantModel" type="String">
+   <default></default>
+  </entry>
+  <entry name="assistantToken" type="String">
+   <default></default>
+  </entry>
+  <entry name="glassStyle" type="Int">
+   <default>1</default>
+  </entry>
+  <entry name="albumTint" type="Bool">
+   <default>true</default>
+  </entry>
+  <entry name="colorfulTabs" type="Bool">
+   <default>true</default>
+  </entry>
+  <entry name="calendarUrls" type="String">
+   <default></default>
+  </entry>
+  <entry name="eventAlertMinutes" type="Int">
+   <default>5</default>
+  </entry>
+  <entry name="usageClaude" type="Bool">
+   <default>true</default>
+  </entry>
+  <entry name="usageOpenCode" type="Bool">
+   <default>true</default>
+  </entry>
+  <entry name="usageLocal" type="Bool">
+   <default>true</default>
+  </entry>
+  <entry name="localServers" type="String">
+   <default>http://localhost:1234, http://localhost:11434</default>
+  </entry>
+  <entry name="localServerToken" type="String">
+   <default></default>
+  </entry>
+  <entry name="claudeDir" type="String">
+   <default></default>
+  </entry>
+  <entry name="opencodeDir" type="String">
+   <default></default>
+  </entry>
+  <entry name="usageBlockBudgetK" type="Int">
+   <default>0</default>
+  </entry>
+  <entry name="usageWeekBudgetK" type="Int">
+   <default>0</default>
+  </entry>
+  <entry name="focusWorkMin" type="Int">
+   <default>25</default>
+  </entry>
+  <entry name="focusBreakMin" type="Int">
+   <default>5</default>
+  </entry>
+  <entry name="todos" type="String">
+   <default>[]</default>
+  </entry>
+  <entry name="savedPopupPosition" type="Int">
+    <default>-1</default>
+   </entry>
+  </group>
+</kcfg>
