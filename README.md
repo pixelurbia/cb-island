@@ -55,7 +55,7 @@ notifications) on the left; animated music bars (or a moon for Do Not Disturb) o
 | **Reminders** | A checklist. Type `14:30 Call the bank` to get an alert at that time; anything else becomes a to-do. |
 | **Calendar** | A compact month on the left (dots on days with events); the selected day's events on the right with a **Join** button for video meetings. Alerts a few minutes before events. |
 | **System** | CPU (with a mini graph), memory, GPU and network. |
-| **Ask** | Prompt Claude Code, another command-line AI, or a local model, and read the answer in the island. Enter sends, Shift+Enter adds a line. |
+| **Ask** | Prompt Claude Code, another command-line AI, or a local model, and read the answer in the island. Enter sends, Shift+Enter adds a line. With Claude Code the chat is a real session: **Terminal** or **Claude app** continues it there (`claude --resume`). Drag the handle at the bottom to make the tab taller. |
 | **AI Usage** | Claude Code tokens in the current 5-hour window and the last 7 days, OpenCode replies, and which model your local LM Studio / Ollama server has loaded. |
 
 ### Alerts

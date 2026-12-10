@@ -23,6 +23,7 @@ KCMUtils.SimpleKCM {
     property alias cfg_assistantUrl: assistantUrl.text
     property alias cfg_assistantModel: assistantModel.text
     property alias cfg_assistantToken: assistantToken.text
+    property alias cfg_askHeight: askHeight.value
     property string askStatus: ""
 
     Helper { id: helper }
@@ -121,6 +122,13 @@ KCMUtils.SimpleKCM {
             Kirigami.FormData.label: i18n("API token:")
             Layout.preferredWidth: Kirigami.Units.gridUnit * 18
             placeholderText: i18n("Blank = use the local server token below")
+        }
+        QQC2.SpinBox {
+            id: askHeight
+            Kirigami.FormData.label: i18n("Ask tab height (px):")
+            from: 236; to: 1400; stepSize: 20
+            QQC2.ToolTip.text: i18n("You can also drag the handle at the bottom of the Ask tab.")
+            QQC2.ToolTip.visible: hovered
         }
         RowLayout {
             QQC2.Button {

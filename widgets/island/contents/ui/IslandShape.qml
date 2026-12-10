@@ -27,6 +27,8 @@ Item {
     property real peekHeight: 52
     property real fullWidth: 620
     property real fullHeight: 236
+    readonly property real bodyHeight: body.height
+    property bool instant: false          // skip the spring (while dragging the height)
     property real pillWidth: 150
     property real pillHeight: 30
     readonly property real targetWidth: mode === "expanded" ? fullWidth : mode === "peek" ? peekWidth : pillWidth
@@ -85,7 +87,7 @@ Item {
             SpringAnimation { spring: 4.2; damping: 0.42; epsilon: 0.4; mass: 1.0 }
         }
         Behavior on height {
-            enabled: !shape.reduceMotion
+            enabled: !shape.reduceMotion && !shape.instant
             SpringAnimation { spring: 4.2; damping: 0.42; epsilon: 0.4; mass: 1.0 }
         }
         Behavior on opacity { NumberAnimation { duration: Look.fadeOut } }

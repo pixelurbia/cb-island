@@ -83,6 +83,9 @@
   <entry name="assistantToken" type="String">
    <default></default>
   </entry>
+  <entry name="askHeight" type="Int">
+   <default>420</default>
+  </entry>
   <entry name="glassStyle" type="Int">
    <default>1</default>
   </entry>

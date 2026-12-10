@@ -92,7 +92,8 @@ PlasmaCore.Dialog {
         // window stays small and doesn't block clicks. (Keeps its size while hiding.)
         property string frameMode: "peek"
         width: (frameMode === "expanded" ? shape.fullWidth : shape.peekWidth) + 48
-        height: (frameMode === "expanded" ? shape.fullHeight : shape.peekHeight) + 40
+        // Grows at once, shrinks with the body so the spring isn't cut off.
+        height: (frameMode === "expanded" ? Math.max(shape.fullHeight, shape.bodyHeight) : shape.peekHeight) + 40
         Connections {
             target: win
             function onModeChanged() { if (win.mode !== "hidden") content.frameMode = win.mode }
@@ -135,6 +136,8 @@ PlasmaCore.Dialog {
             anchors.fill: parent
             anchors.topMargin: 8
             mode: win.mode
+            // The Ask tab is taller, and its height can be dragged (saved in the settings).
+            fullHeight: win.page === "ask" ? Math.max(236, Plasmoid.configuration.askHeight) : 236
             glassStyle: Plasmoid.configuration.glassStyle
             wallpaper: win.wallpaper
             tint: win.tint
@@ -390,7 +393,7 @@ PlasmaCore.Dialog {
         Component { id: todoPage; TodoPage { todo: win.todo; timer: win.timer } }
         Component { id: calendarPage; CalendarPage { feed: win.calendar } }
         Component { id: usagePage; UsagePage { usage: win.usage } }
-        Component { id: askPage; AskPage { assistant: win.assistant } }
+        Component { id: askPage; AskPage { assistant: win.assistant; island: shape } }
         Component { id: systemPage; SystemPage { stats: win.stats } }
         Component {
             id: unavailable

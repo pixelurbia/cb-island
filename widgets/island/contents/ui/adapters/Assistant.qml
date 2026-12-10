@@ -17,6 +17,24 @@ Item {
         ? (Plasmoid.configuration.assistantModel || "Local model")
         : (Plasmoid.configuration.assistantCommand.trim().split(/\s+/)[0] || "claude")
 
+    // Claude Code keeps a real session (so it can be opened in a terminal or the desktop app).
+    readonly property bool isClaude: !apiMode && /(^|\/)claude$/.test(Plasmoid.configuration.assistantCommand.trim().split(/\s+/)[0] || "claude")
+    property string sessionId: newId()
+    property bool sessionLive: false     // true once Claude has answered under sessionId
+    function newId() {
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (ch) {
+            var r = Math.random() * 16 | 0
+            return (ch === "x" ? r : (r & 0x3 | 0x8)).toString(16)
+        })
+    }
+    function openIn(where, callback) {
+        if (!sessionLive) return
+        helper.run(["open", "--where", where, "--session", sessionId,
+                    "--cmd", Plasmoid.configuration.assistantCommand.trim() || "claude"], function (r) {
+            if (callback) callback(r)
+        })
+    }
+
     signal answered(string text)
 
     function send(text) {
@@ -36,16 +54,21 @@ Item {
                       "--token", (c.assistantToken.trim() || c.localServerToken.trim()))
         } else {
             args.push("--cmd", c.assistantCommand.trim() || "claude -p")
+            if (isClaude) args.push("--session", sessionId, "--resume", sessionLive ? "1" : "0")
         }
         helper.run(args, function (r) {
             if (mine !== ai.serial) return
             ai.busy = false
             var l = ai.messages.slice()
             if (!r || r.error) l.push({ role: "error", content: r ? r.error : "no answer" })
-            else { l.push({ role: "assistant", content: r.text || "(empty answer)" }); ai.answered(r.text || "") }
+            else {
+                l.push({ role: "assistant", content: r.text || "(empty answer)" })
+                if (r.session) ai.sessionLive = true
+                ai.answered(r.text || "")
+            }
             ai.messages = l
         })
     }
 
-    function clear() { serial++; busy = false; messages = [] }
+    function clear() { serial++; busy = false; messages = []; sessionId = newId(); sessionLive = false }
 }

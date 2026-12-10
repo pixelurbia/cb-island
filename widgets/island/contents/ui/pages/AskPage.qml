@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
+import QtQuick.Window
+import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
 import "../parts"
 import "../theme"
@@ -10,11 +12,14 @@ import "../theme"
 Item {
     id: page
     required property var assistant
+    property var island: null            // IslandShape, to pause its spring while the height is dragged
+    property string openError: ""
 
     Component.onCompleted: Qt.callLater(function () { input.forceActiveFocus() })
 
     ColumnLayout {
         anchors.fill: parent
+        anchors.bottomMargin: 10      // room for the drag handle
         spacing: 8
 
         ListView {
@@ -109,6 +114,32 @@ Item {
             }
         }
 
+        // Continue this conversation elsewhere (Claude Code keeps it as a real session).
+        RowLayout {
+            Layout.fillWidth: true
+            visible: page.assistant.isClaude && page.assistant.sessionLive
+            spacing: 6
+            Text {
+                Layout.fillWidth: true
+                text: page.openError.length ? page.openError : "Continue this chat in"
+                elide: Text.ElideRight
+                font.pixelSize: 11
+                color: page.openError.length ? Look.red : Look.text3
+            }
+            PillButton {
+                text: "Terminal"
+                icon: "utilities-terminal-symbolic"
+                pillHeight: 24; pixelSize: 11
+                onClicked: page.openIn("terminal")
+            }
+            PillButton {
+                text: "Claude app"
+                icon: "window-new-symbolic"
+                pillHeight: 24; pixelSize: 11
+                onClicked: page.openIn("desktop")
+            }
+        }
+
         // Prompt line.
         RowLayout {
             Layout.fillWidth: true
@@ -157,6 +188,50 @@ Item {
                 onClicked: page.assistant.clear()
             }
         }
+    }
+
+    // Drag handle: makes the Ask tab taller or shorter (remembered in the settings).
+    Item {
+        id: grip
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        width: 80; height: 12
+        Rectangle {
+            anchors.centerIn: parent
+            width: 36; height: 4; radius: 2
+            color: gripArea.containsMouse || gripArea.pressed ? Look.text2 : Look.text3
+            opacity: gripArea.containsMouse || gripArea.pressed ? 0.9 : 0.45
+        }
+        MouseArea {
+            id: gripArea
+            anchors.fill: parent
+            anchors.margins: -4
+            hoverEnabled: true
+            cursorShape: Qt.SizeVerCursor
+            preventStealing: true
+            property real startY: 0
+            property int startH: 0
+            onPressed: function (m) {
+                startY = mapToGlobal(m.x, m.y).y
+                startH = Plasmoid.configuration.askHeight
+                if (page.island) page.island.instant = true
+            }
+            onPositionChanged: function (m) {
+                if (!pressed) return
+                var maxH = Math.max(300, (Screen.desktopAvailableHeight || 1000) - 140)
+                var h = Math.round(startH + mapToGlobal(m.x, m.y).y - startY)
+                Plasmoid.configuration.askHeight = Math.max(236, Math.min(maxH, h))
+            }
+            onReleased: if (page.island) page.island.instant = false
+            onCanceled: if (page.island) page.island.instant = false
+        }
+    }
+
+    function openIn(where) {
+        openError = ""
+        assistant.openIn(where, function (r) {
+            if (r && r.error) page.openError = r.error
+        })
     }
 
     function submit() {

@@ -288,7 +288,8 @@ def ask(argv):
     --messages JSON   [{"role": "user"|"assistant", "content": "..."}, ...] (last one is the question)"""
     import shlex
     import subprocess
-    opts = {"mode": "cmd", "cmd": "claude -p", "url": "", "model": "", "token": "", "messages": "[]"}
+    opts = {"mode": "cmd", "cmd": "claude -p", "url": "", "model": "", "token": "", "messages": "[]",
+            "session": "", "resume": ""}
     for i in range(0, len(argv) - 1, 2):
         if argv[i].startswith("--") and argv[i][2:] in opts:
             opts[argv[i][2:]] = argv[i + 1]
@@ -337,7 +338,13 @@ def ask(argv):
     if not exe:
         return out({"error": f"'{cmd[0]}' was not found. Install it or set the full path in Connections."})
     question = msgs[-1]["content"]
-    if len(msgs) > 1:
+    # Claude Code keeps a real session: the first message starts it under our ID, later ones resume it,
+    # so the conversation can be opened in a terminal or the desktop app (see open_session).
+    session = opts["session"] if re.fullmatch(r"[0-9a-f-]{36}", opts["session"] or "") else ""
+    is_claude = os.path.basename(exe) == "claude"
+    if is_claude and session:
+        cmd = cmd + (["--resume", session] if opts["resume"] == "1" else ["--session-id", session])
+    elif len(msgs) > 1:
         hist = "\n\n".join(("User: " if m["role"] == "user" else "Assistant: ") + m["content"] for m in msgs[-7:-1])
         question = "Conversation so far:\n" + hist + "\n\nNow answer this (reply in plain text, briefly):\n" + question
     env = dict(os.environ)
@@ -350,7 +357,46 @@ def ask(argv):
     text = (p.stdout or "").strip()
     if p.returncode != 0 and not text:
         return out({"error": (p.stderr or f"exit code {p.returncode}").strip()[-400:]})
-    out({"text": text, "model": os.path.basename(exe)})
+    out({"text": text, "model": os.path.basename(exe), "session": session if is_claude else ""})
+
+
+def open_session(argv):
+    """open --where terminal|desktop --session ID [--cmd "claude -p"]: continue an Ask-tab Claude Code
+    session in a terminal (claude --resume ID) or the Claude desktop app (claude --resume ID --desktop)."""
+    import shlex
+    import subprocess
+    opts = {"where": "terminal", "session": "", "cmd": "claude"}
+    for i in range(0, len(argv) - 1, 2):
+        if argv[i].startswith("--") and argv[i][2:] in opts:
+            opts[argv[i][2:]] = argv[i + 1]
+    if not re.fullmatch(r"[0-9a-f-]{36}", opts["session"]):
+        return out({"error": "no session to open yet"})
+    try:
+        first = shlex.split(opts["cmd"] or "claude")[0]
+    except (ValueError, IndexError):
+        first = "claude"
+    exe = find_exe(first if os.path.basename(first) == "claude" else "claude")
+    if not exe:
+        return out({"error": "'claude' was not found"})
+    claude = [exe, "--resume", opts["session"]]
+    if opts["where"] == "desktop":
+        argv_ = claude + ["--desktop"]
+    else:
+        argv_ = None
+        for term, pre in (("konsole", ["--workdir", HOME, "-e"]), ("kgx", ["--"]), ("gnome-terminal", ["--"]),
+                          ("ptyxis", ["--"]), ("kitty", []), ("alacritty", ["-e"]), ("wezterm", ["start", "--"]),
+                          ("foot", []), ("xterm", ["-e"])):
+            t = find_exe(term)
+            if t:
+                argv_ = [t] + pre + claude
+                break
+        if not argv_:
+            return out({"error": "no terminal app found"})
+    env = dict(os.environ)
+    env["PATH"] = os.path.dirname(exe) + os.pathsep + env.get("PATH", "")
+    subprocess.Popen(argv_, cwd=HOME, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+    out({"ok": True})
 
 
 # ------------------------------------------------------------------ calendar (ICS)
@@ -593,6 +639,8 @@ if __name__ == "__main__":
             ask(sys.argv[2:])
         elif cmd == "calendar":
             calendar(sys.argv[2:])
+        elif cmd == "open":
+            open_session(sys.argv[2:])
         elif cmd == "frame":
             frame_cmd(sys.argv[2:])
         else:
