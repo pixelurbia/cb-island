@@ -33,6 +33,25 @@ Item {
     }
 
     Sensors.Sensor {
+        id: swapPctSensor
+        sensorId: "memory/swap/usedPercent"
+        updateRateLimit: 2000
+        enabled: stats.active
+    }
+    Sensors.Sensor {
+        id: swapUsedSensor
+        sensorId: "memory/swap/used"
+        updateRateLimit: 2000
+        enabled: stats.active
+    }
+    Sensors.Sensor {
+        id: swapTotalSensor
+        sensorId: "memory/swap/total"
+        updateRateLimit: 2000
+        enabled: stats.active
+    }
+
+    Sensors.Sensor {
         id: memTotalSensor
         sensorId: "memory/physical/total"
         updateRateLimit: 2000
@@ -63,6 +82,10 @@ Item {
     readonly property real cpu: Number.isFinite(cpuSensor.value) ? cpuSensor.value : 0
     readonly property real ram: Number.isFinite(memPctSensor.value) ? memPctSensor.value : 0
     readonly property real ramUsedGiB: Number.isFinite(memUsedSensor.value) ? Number((memUsedSensor.value / 1073741824).toFixed(1)) : 0
+    readonly property real swap: Number.isFinite(swapPctSensor.value) ? swapPctSensor.value : 0
+    readonly property real swapUsedGiB: Number.isFinite(swapUsedSensor.value) ? Number((swapUsedSensor.value / 1073741824).toFixed(1)) : 0
+    readonly property real swapTotalGiB: Number.isFinite(swapTotalSensor.value) ? Number((swapTotalSensor.value / 1073741824).toFixed(1)) : 0
+    readonly property bool hasSwap: swapTotalGiB > 0
     readonly property real ramTotalGiB: Number.isFinite(memTotalSensor.value) ? Number((memTotalSensor.value / 1073741824).toFixed(1)) : 0
     readonly property real downKiBs: Number.isFinite(downSensor.value) ? downSensor.value / 1024 : 0
     readonly property real upKiBs: Number.isFinite(upSensor.value) ? upSensor.value / 1024 : 0

@@ -43,7 +43,7 @@ Item {
                 readonly property string big: modelData.key === "net" ? "↓ " + page.stats.rate(page.stats.downKiBs)
                                             : modelData.key === "gpu" && !page.stats.hasGpu ? "—"
                                             : Math.round(pct) + "%"
-                readonly property string small: modelData.key === "ram" ? page.stats.ramUsedGiB + " / " + page.stats.ramTotalGiB + " GB"
+                readonly property string small: modelData.key === "ram" ? ""
                                               : modelData.key === "net" ? "↑ " + page.stats.rate(page.stats.upKiBs)
                                               : modelData.key === "gpu" && !page.stats.hasGpu ? "not reported" : ""
 
@@ -66,7 +66,51 @@ Item {
                             color: Look.text3
                         }
                     }
+                    // Memory: physical RAM and swap, one row each.
+                    Repeater {
+                        model: card.modelData.key === "ram"
+                               ? [{ name: "RAM", pct: page.stats.ram, used: page.stats.ramUsedGiB, total: page.stats.ramTotalGiB, show: true },
+                                  { name: "Swap", pct: page.stats.swap, used: page.stats.swapUsedGiB, total: page.stats.swapTotalGiB, show: page.stats.hasSwap }]
+                               : []
+                        RowLayout {
+                            id: memRow
+                            required property var modelData
+                            visible: modelData.show
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text {
+                                Layout.preferredWidth: 34
+                                text: memRow.modelData.name
+                                font.pixelSize: 11; font.weight: Font.Medium
+                                color: Look.text2
+                            }
+                            Text {
+                                Layout.preferredWidth: 34
+                                text: Math.round(memRow.modelData.pct) + "%"
+                                font.pixelSize: 14; font.weight: Font.Normal; font.features: Look.tnum
+                                color: page.tint(memRow.modelData.pct)
+                            }
+                            LevelBar {
+                                Layout.fillWidth: true
+                                thickness: 4
+                                value: Math.min(1, memRow.modelData.pct / 100)
+                                fill: page.tint(memRow.modelData.pct)
+                            }
+                            Text {
+                                text: memRow.modelData.used + " / " + memRow.modelData.total + " GB"
+                                font.pixelSize: 10; font.features: Look.tnum
+                                color: Look.text3
+                            }
+                        }
+                    }
+                    Text {
+                        visible: card.modelData.key === "ram" && !page.stats.hasSwap
+                        text: "No swap"
+                        font.pixelSize: 10; color: Look.text3
+                    }
+
                     RowLayout {
+                        visible: card.modelData.key !== "ram"
                         Layout.fillWidth: true
                         spacing: 10
                         Text {
