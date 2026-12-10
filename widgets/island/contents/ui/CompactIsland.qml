@@ -20,7 +20,14 @@ Item {
     property var timer: null
     property int glassStyle: 0          // 0 solid, 1 frosted, 2 clear (same as the island)
     property string wallpaper: ""
-    readonly property bool glass: glassStyle > 0 && wallpaper.length > 0
+    readonly property bool liveBlur: liveLoader.status === Loader.Ready && liveLoader.item.available
+    readonly property bool glass: glassStyle > 0 && (liveBlur || wallpaper.length > 0)
+    Loader {
+        id: liveLoader
+        active: pill.glassStyle > 0
+        source: "parts/LiveBlur.qml"
+        onLoaded: { item.target = shape; item.radius = Qt.binding(function () { return shape.radius }) }
+    }
     property date now: new Date()
 
     readonly property bool playing: media !== null && media.hasPlayer && media.playing
@@ -59,7 +66,7 @@ Item {
 
     GlassFill {
         anchors.fill: shape
-        visible: pill.glass
+        visible: pill.glass && !pill.liveBlur
         wallpaper: pill.wallpaper
         radius: shape.radius
         bleed: 24

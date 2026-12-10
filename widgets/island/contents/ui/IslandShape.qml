@@ -34,7 +34,16 @@ Item {
     readonly property real targetRadius: mode === "expanded" ? Look.radiusIsland : mode === "peek" ? Look.radiusPeek : pillHeight / 2
     readonly property bool settled: Math.abs(body.width - targetWidth) < 1.5 && Math.abs(body.height - targetHeight) < 1.5
     readonly property bool reduceMotion: Kirigami.Units.longDuration < 2
-    readonly property bool glass: glassStyle > 0 && wallpaper.length > 0
+    // Live blur (KWin blurs the real windows behind) when the plugin is installed; otherwise the
+    // wallpaper glass below. `glass` is true for either.
+    readonly property bool liveBlur: liveLoader.status === Loader.Ready && liveLoader.item.available
+    readonly property bool glass: glassStyle > 0 && (liveBlur || wallpaper.length > 0)
+    Loader {
+        id: liveLoader
+        active: shape.glassStyle > 0
+        source: "parts/LiveBlur.qml"
+        onLoaded: { item.target = body; item.radius = Qt.binding(function () { return body.radius }); item.active = Qt.binding(function () { return shape.mode !== "hidden" }) }
+    }
     readonly property bool tinted: tint.a > 0.01
 
     default property alias content: inner.data
@@ -55,7 +64,7 @@ Item {
     // ---------- glass: blurred wallpaper behind the island ----------
     GlassFill {
         anchors.fill: body
-        visible: shape.glass
+        visible: shape.glass && !shape.liveBlur
         opacity: body.opacity
         wallpaper: shape.wallpaper
         radius: body.radius
@@ -75,6 +84,7 @@ Item {
         antialiasing: true
         // Veil: solid white, or a milky layer over the glass.
         color: !shape.glass ? Look.island
+             : shape.liveBlur ? (shape.glassStyle === 1 ? Qt.rgba(1, 1, 1, 0.55) : Qt.rgba(1, 1, 1, 0.30))
              : shape.glassStyle === 1 ? Qt.rgba(1, 1, 1, 0.50) : Qt.rgba(1, 1, 1, 0.26)
         border.width: 1
         border.color: shape.glass ? Qt.rgba(0, 0, 0, 0.10) : Look.hairline
