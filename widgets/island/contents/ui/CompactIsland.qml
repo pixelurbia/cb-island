@@ -26,7 +26,8 @@ Item {
     readonly property bool playing: media !== null && media.hasPlayer && media.playing
     readonly property bool timing: timer !== null && timer.remainingMs > 0
     readonly property bool unseen: notify !== null && notify.count > 0 && !notify.dnd
-    readonly property bool leftSign: playing || timing || unseen
+    readonly property bool hasMedia: media !== null && media.hasPlayer
+    readonly property bool leftSign: hasMedia || timing || unseen
     readonly property bool rightSign: playing || (notify !== null && notify.dnd)
 
     implicitWidth: Math.max(118, row.implicitWidth + 26)
@@ -41,6 +42,19 @@ Item {
         running: true; repeat: false
         interval: 60000 - new Date().getSeconds() * 1000
         onTriggered: { pill.now = new Date(); interval = 60000 - pill.now.getSeconds() * 1000; start() }
+    }
+
+    // Whole-pill click (opens the island). Declared first so the play button sits above it.
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        preventStealing: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: function(m) {
+            if (m.button === Qt.MiddleButton) { if (pill.media && pill.media.hasPlayer) pill.media.toggle() }
+            else pill.clicked()
+        }
     }
 
     GlassFill {
@@ -93,6 +107,33 @@ Item {
             anchors.centerIn: parent
             spacing: 8
 
+            // ---- play / pause ----
+            Item {
+                visible: pill.hasMedia
+                width: 18; height: 18
+                anchors.verticalCenter: parent.verticalCenter
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 22; height: 22; radius: 11
+                    color: playArea.pressed ? Look.press : playArea.containsMouse ? Look.hover : "transparent"
+                }
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: 14; height: 14
+                    source: pill.playing ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"
+                    isMask: true
+                    color: Look.text
+                }
+                MouseArea {
+                    id: playArea
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: pill.media.toggle()
+                }
+            }
+
             // ---- left sign ----
             Item {
                 visible: pill.leftSign
@@ -100,13 +141,14 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 Rectangle {
                     anchors.fill: parent
-                    visible: pill.playing
+                    visible: pill.hasMedia
+                    opacity: pill.playing ? 1 : 0.55
                     radius: 5
                     color: Look.surface2
                     clip: true
                     Image {
                         anchors.fill: parent
-                        source: pill.playing ? pill.media.artUrl : ""
+                        source: pill.hasMedia ? pill.media.artUrl : ""
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         sourceSize.width: 64; sourceSize.height: 64
@@ -114,14 +156,14 @@ Item {
                 }
                 Ring {
                     anchors.fill: parent
-                    visible: !pill.playing && pill.timing
+                    visible: !pill.hasMedia && pill.timing
                     lineWidth: 2.5
                     color: pill.timer && pill.timer.phase === "break" ? Look.green : Look.text
                     value: pill.timer && pill.timer.durationMs > 0 ? pill.timer.remainingMs / pill.timer.durationMs : 0
                 }
                 Rectangle {
                     anchors.centerIn: parent
-                    visible: !pill.playing && !pill.timing && pill.unseen
+                    visible: !pill.hasMedia && !pill.timing && pill.unseen
                     width: 7; height: 7; radius: 3.5
                     color: Look.text
                 }
@@ -158,15 +200,4 @@ Item {
         }
     }
 
-    MouseArea {
-        id: area
-        anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        preventStealing: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: function(m) {
-            if (m.button === Qt.MiddleButton) { if (pill.media && pill.media.hasPlayer) pill.media.toggle() }
-            else pill.clicked()
-        }
-    }
 }
