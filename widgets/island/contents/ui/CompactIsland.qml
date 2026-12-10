@@ -19,15 +19,8 @@ Item {
     property var notify: null
     property var timer: null
     property int glassStyle: 0          // 0 solid, 1 frosted, 2 clear (same as the island)
-    property string wallpaper: ""
-    readonly property bool liveBlur: liveLoader.status === Loader.Ready && liveLoader.item.available
-    readonly property bool glass: glassStyle > 0 && (liveBlur || wallpaper.length > 0)
-    Loader {
-        id: liveLoader
-        active: pill.glassStyle > 0
-        source: "parts/LiveBlur.qml"
-        onLoaded: { item.target = shape; item.radius = Qt.binding(function () { return shape.radius }) }
-    }
+    // Glass: Plasma's own blur behind the pill (the island panel shapes it), under a see-through veil.
+    readonly property bool glass: glassStyle > 0
     property date now: new Date()
 
     readonly property bool playing: media !== null && media.hasPlayer && media.playing
@@ -64,15 +57,6 @@ Item {
         }
     }
 
-    GlassFill {
-        anchors.fill: shape
-        visible: pill.glass && !pill.liveBlur
-        wallpaper: pill.wallpaper
-        radius: shape.radius
-        bleed: 24
-        blurMax: 48
-        scale: shape.scale
-    }
 
     Rectangle {
         id: shape
@@ -82,7 +66,7 @@ Item {
         radius: height / 2
         // Same veil as the island: solid white, or milky over the glass.
         color: !pill.glass ? Look.island
-             : pill.glassStyle === 1 ? Qt.rgba(1, 1, 1, 0.50) : Qt.rgba(1, 1, 1, 0.26)
+             : pill.glassStyle === 1 ? Qt.rgba(1, 1, 1, 0.62) : Qt.rgba(1, 1, 1, 0.40)
         border.width: 1
         border.color: pill.glass ? Qt.rgba(0, 0, 0, 0.10) : Look.hairline
         scale: area.pressed ? 0.97 : 1

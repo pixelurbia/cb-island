@@ -269,7 +269,6 @@ PlasmoidItem {
         notify: root.notify
         timer: timerState
         glassStyle: Plasmoid.configuration.glassStyle
-        wallpaper: root.wallpaper
         Component.onCompleted: { islandWindow.visualParent = pill; peekWindow.visualParent = pill }
     }
 
@@ -290,7 +289,6 @@ PlasmoidItem {
             notify: root.notify
             timer: timerState
             glassStyle: Plasmoid.configuration.glassStyle
-            wallpaper: root.wallpaper
             Component.onCompleted: if (!root.inPanel) { islandWindow.visualParent = testPill; peekWindow.visualParent = testPill }
         }
     }

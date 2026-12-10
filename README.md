@@ -99,29 +99,13 @@ tab then switches the *island's* own Do Not Disturb. Untick the setting to get P
 
 ## The glass look
 
-There are two kinds of glass:
-
-- **Live blur (recommended):** KWin blurs whatever is really behind the island and the pill (windows,
-  video, the desktop), the same way Plasma's own panels do. Widgets can't ask for this from QML, so it
-  comes from a tiny plugin in `blur/` that you build once:
-
-  ```bash
-  cd island/blur
-  # On Bazzite / Kinoite / other image-based Fedora: build in a matching distrobox
-  distrobox create --name cb-build --image registry.fedoraproject.org/fedora-toolbox:$(rpm -E %fedora)
-  distrobox enter cb-build -- sudo dnf install -y cmake gcc-c++ ninja-build \
-      qt6-qtbase-devel qt6-qtdeclarative-devel kf6-kwindowsystem-devel extra-cmake-modules
-  distrobox enter cb-build -- ./build.sh build
-  ./build.sh install      # copies it to ~/.local/lib64/qt6/qml and restarts Plasma
-  ```
-
-  On a regular distro, install the same development packages and run `./build.sh build && ./build.sh install`.
-  KWin's *Blur* desktop effect must be on (it is by default). `./build.sh remove` undoes it.
-
-- **Wallpaper glass (fallback):** without the plugin, the island shows your wallpaper, blurred and lined up
-  with where the island sits. It looks similar on an empty desktop but doesn't show windows behind it.
-
-The island picks live blur automatically when the plugin is installed.
+- **The pill** uses Plasma's own live blur: whatever is behind it (windows, video, the desktop) is blurred
+  by KWin, under a see-through veil. The island panel hands Plasma a shape matching the pill, so the blur
+  sits exactly behind it. Needs KWin's *Blur* desktop effect (on by default) and a Plasma style with blur
+  enabled (Breeze and CB Monitor both are).
+- **The island** shows your wallpaper, blurred and lined up with where the island sits, under a
+  see-through veil. Plasma only blurs popups as plain rectangles, which would leave frosted square corners
+  around the island's rounded shape, so the island uses the wallpaper instead.
 
 ## The panel
 
