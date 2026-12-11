@@ -86,6 +86,9 @@
   <entry name="assistantPermission" type="String">
    <default></default>
   </entry>
+  <entry name="claudeModel" type="String">
+   <default></default>
+  </entry>
   <entry name="assistantFolder" type="String">
    <default></default>
   </entry>

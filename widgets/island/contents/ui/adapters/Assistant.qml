@@ -61,7 +61,8 @@ Item {
         } else {
             args.push("--cmd", c.assistantCommand.trim() || "claude -p")
             if (isClaude) args.push("--session", sessionId, "--resume", sessionLive ? "1" : "0",
-                                    "--permission", c.assistantPermission, "--folder", c.assistantFolder)
+                                    "--permission", c.assistantPermission, "--folder", c.assistantFolder,
+                                    "--claude-model", c.claudeModel)
         }
         helper.run(args, function (r) {
             if (mine !== ai.serial) return

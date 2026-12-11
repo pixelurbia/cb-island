@@ -88,6 +88,7 @@ moving Plasma's popups to the top centre.
 | Alert before events | Minutes before a timed event to alert (0 = off) |
 | Ask tab: AI client | **Command-line client** (default `claude -p`; also `opencode run`, `gemini -p`, `ollama run <model>` …) or an **OpenAI-compatible server** (URL, model, API token), e.g. LM Studio on `http://localhost:1234/v1` |
 | Ask: Claude may | *Only answer* (default), *Edit files*, or *Act with Claude Code's safety checks* (`--permission-mode auto`). The island can't show permission prompts, so the default can't change anything. |
+| Ask: Claude model | Claude Code's default, Fable, Opus, Sonnet or Haiku (`--model`). |
 | Ask: working folder | Where Claude runs (default: home). The Terminal and Claude app buttons resume the chat there. |
 | AI usage | Show Claude Code / OpenCode / local servers; folders (blank = find automatically); local server addresses and API token; your own 5-hour and weekly token budgets for bars and alerts |
 

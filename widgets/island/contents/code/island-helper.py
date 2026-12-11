@@ -289,7 +289,7 @@ def ask(argv):
     import shlex
     import subprocess
     opts = {"mode": "cmd", "cmd": "claude -p", "url": "", "model": "", "token": "", "messages": "[]",
-            "session": "", "resume": "", "permission": "", "folder": ""}
+            "session": "", "resume": "", "permission": "", "folder": "", "claude-model": ""}
     for i in range(0, len(argv) - 1, 2):
         if argv[i].startswith("--") and argv[i][2:] in opts:
             opts[argv[i][2:]] = argv[i + 1]
@@ -342,10 +342,12 @@ def ask(argv):
     # so the conversation can be opened in a terminal or the desktop app (see open_session).
     session = opts["session"] if re.fullmatch(r"[0-9a-f-]{36}", opts["session"] or "") else ""
     is_claude = os.path.basename(exe) == "claude"
-    if is_claude and session:
-        cmd = cmd + (["--resume", session] if opts["resume"] == "1" else ["--session-id", session])
     if is_claude and opts["permission"] in ("acceptEdits", "auto", "plan"):
         cmd = cmd + ["--permission-mode", opts["permission"]]
+    if is_claude and re.fullmatch(r"[A-Za-z0-9._\[\]-]{2,64}", opts["claude-model"] or ""):
+        cmd = cmd + ["--model", opts["claude-model"]]
+    if is_claude and session:
+        cmd = cmd + (["--resume", session] if opts["resume"] == "1" else ["--session-id", session])
     elif len(msgs) > 1:
         hist = "\n\n".join(("User: " if m["role"] == "user" else "Assistant: ") + m["content"] for m in msgs[-7:-1])
         question = "Conversation so far:\n" + hist + "\n\nNow answer this (reply in plain text, briefly):\n" + question

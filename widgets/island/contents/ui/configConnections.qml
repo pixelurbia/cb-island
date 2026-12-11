@@ -26,6 +26,7 @@ KCMUtils.SimpleKCM {
     property alias cfg_askHeight: askHeight.value
     property string cfg_assistantPermission
     property alias cfg_assistantFolder: assistantFolder.text
+    property string cfg_claudeModel
     property string askStatus: ""
 
     Helper { id: helper }
@@ -137,6 +138,21 @@ KCMUtils.SimpleKCM {
             ]
             Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_assistantPermission))
             onActivated: page.cfg_assistantPermission = currentValue
+        }
+        QQC2.ComboBox {
+            id: claudeModel
+            visible: assistantMode.currentIndex === 0
+            Kirigami.FormData.label: i18n("Claude model:")
+            textRole: "text"; valueRole: "value"
+            model: [
+                { text: i18n("Claude Code's default"), value: "" },
+                { text: "Fable", value: "fable" },
+                { text: "Opus", value: "opus" },
+                { text: "Sonnet", value: "sonnet" },
+                { text: "Haiku", value: "haiku" }
+            ]
+            Component.onCompleted: currentIndex = Math.max(0, indexOfValue(page.cfg_claudeModel))
+            onActivated: page.cfg_claudeModel = currentValue
         }
         QQC2.TextField {
             id: assistantFolder
