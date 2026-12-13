@@ -3,7 +3,7 @@
     "KPlugin": {
         "Authors": [
             {
-                "Name": "CB Monitor theme"
+                "Name": "pixelurbia / pixelbear.studio"
             }
         ],
         "Category": "Containments",
@@ -12,7 +12,8 @@
         "Id": "org.cbmonitor.islandpanel",
         "License": "MIT",
         "Name": "CB Island Panel",
-        "Version": "1.0"
+        "Version": "1.0",
+        "Website": "https://github.com/pixelurbia/cb-monitor"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-ContainmentType": "Panel"
