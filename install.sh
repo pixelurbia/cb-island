@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# install.sh: install the CB Island widget for CB Monitor.
+# install.sh: install the CB Island widget (and the cb-island-panel command).
 #
-# Usage (run from project root):
+# Usage (run from this folder):
 #   ./install.sh              # install or update
 #   ./install.sh --no-restart # install or update, but don't reload Plasma
 #   ./install.sh --remove     # remove
@@ -60,11 +60,15 @@ install_widget() {
 
   mkdir -p "$STATE_DIR"
   echo on > "$ISLAND_PREF"
+  # panel.sh as a command (the CB Monitor theme's `cb-theme island ...` uses it too).
+  mkdir -p "$HOME/.local/bin"
+  install -m 755 "$BASE/panel.sh" "$HOME/.local/bin/cb-island-panel"
   # Record what was installed and when (diagnose.sh compares this with when Plasma started).
   local rev; rev="$(git -C "$BASE" rev-parse --short HEAD 2>/dev/null || echo unknown)"
   git -C "$BASE" diff --quiet HEAD 2>/dev/null || rev="$rev+local-changes"
   printf 'commit=%s\ninstalled=%s\n' "$rev" "$(date +%s)" > "$STATE_DIR/island-installed"
   say "Installed to $WIDGET_DST (commit $rev)"
+  say "Put it at the top of the screen with:  ./panel.sh on   (or: cb-island-panel on)"
 
   # A running Plasma keeps the old island AND the old list of settings: new settings then can't be
   # saved (Apply quietly skips them). So reload Plasma now, unless asked not to.
@@ -88,6 +92,7 @@ remove_widget() {
     kpackagetool6 --type Plasma/Applet --remove "$WIDGET_ID"
   fi
   rm -rf "$WIDGET_DST"
+  rm -f "$HOME/.local/bin/cb-island-panel"
   # The background-free panel layout goes too; run `cb-theme island off` first so no panel still uses it.
   if command -v kpackagetool6 >/dev/null 2>&1 && kpackagetool6 --type Plasma/Applet --show "$PANEL_ID" >/dev/null 2>&1; then
     kpackagetool6 --type Plasma/Applet --remove "$PANEL_ID"

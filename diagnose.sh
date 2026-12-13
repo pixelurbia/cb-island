@@ -3,7 +3,7 @@
 # Read-only: it changes nothing. Writes cb-island-report.txt in the current folder.
 # Check the file before sharing it: it includes your panel layout and recent Plasma log lines.
 #
-#   ./island/diagnose.sh
+#   ./diagnose.sh
 set -uo pipefail
 OUT="${1:-cb-island-report.txt}"
 ISL="org.cbmonitor.island"
@@ -52,7 +52,7 @@ else
   echo "installed commit: unknown (installed with an older install.sh)"
 fi
 here="$(cd "$(dirname "$0")" && git rev-parse --short HEAD 2>/dev/null)"
-[ -n "$here" ] && echo "this folder's commit: $here$([ -n "$icommit" ] && [ "${icommit%%+*}" != "$here" ] && echo '  <-- DIFFERENT from installed: run ./island/install.sh')"
+[ -n "$here" ] && echo "this folder's commit: $here$([ -n "$icommit" ] && [ "${icommit%%+*}" != "$here" ] && echo '  <-- DIFFERENT from installed: run ./install.sh')"
 ppid=$(pgrep -xo plasmashell)
 if [ -n "$ppid" ]; then
   pstart=$(date -d "$(ps -o lstart= -p "$ppid")" +%s 2>/dev/null)

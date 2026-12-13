@@ -1,34 +1,42 @@
 # CB Island
 
 A "dynamic island" for KDE Plasma 6: a small glass pill at the top centre of the screen that shows the
-time and what's playing, pops up short alerts, and opens into a panel with tabs for music, notifications,
-a focus timer, reminders, your calendar, system stats, AI usage and an Ask box for Claude or another AI.
+time and what's playing, pops up short alerts, and opens into a panel with tabs for search, music,
+notifications, a focus timer, reminders, your calendar, system stats, quick controls, clipboard history, a
+file shelf, AI usage and an Ask box for Claude or another AI.
 
 The look follows [Isle](https://github.com/zickrian/isle) (a GNOME island), in light mode with a
-frosted-glass option.
+frosted-glass option; colours, sizes, corners and text size are all adjustable.
 
-![Calendar tab](../docs/island-calendar.png)
+It started as part of the [CB Monitor](https://github.com/pixelurbia/cb-monitor) Plasma theme and works
+best alongside it, but it's a standalone widget: any Plasma 6 desktop will do.
+
+| | |
+|---|---|
+| ![Calendar](docs/island-calendar.png) | ![Ask](docs/island-ask.png) |
+| ![Focus](docs/island-focus.png) | ![System](docs/island-system.png) |
 
 ## Install
 
-Needs KDE Plasma 6 and `python3` (standard on Plasma distros; used for the calendar, AI usage, the Ask
-tab and the glass look).
+Needs KDE Plasma 6 (Wayland or X11) and `python3` (standard on Plasma distros; used for the calendar, AI
+usage, the Ask tab and the glass look).
 
 ```bash
-cd island
-./install.sh              # install or update the widget and its panel layout
-./install.sh --remove     # remove both (run `cb-theme island off` first if you use the theme)
+git clone https://github.com/pixelurbia/cb-island.git
+cd cb-island
+./install.sh              # install or update (reloads Plasma so the new version and settings take effect)
+./panel.sh on             # put the island at the top centre of your primary monitor
 ```
 
-Then add it to the top of the screen, either way:
+- `./panel.sh off` removes it (its settings are kept for the next `on`), `./panel.sh screen` lists
+  monitors and `./panel.sh screen N` / `screen auto` moves it. The installer also adds this as the
+  `cb-island-panel` command.
+- **With the CB Monitor theme:** `cb-theme island on|off|screen` does the same and fits it around the CB dock.
+- `./install.sh --remove` uninstalls (run `./panel.sh off` first). `./install.sh --no-restart` installs
+  without reloading Plasma.
+- Try it in a window without touching your desktop: `plasmawindowed org.cbmonitor.island`.
 
-- **With the CB Monitor theme:** `cb-theme island on` (with or without the CB dock)
-- **On its own:** create a new panel at the top, set it to *not floating* and *fit content*, and add the
-  **CB Island** widget to it. For the clean look (no panel background behind the pill), use the
-  **CB Island Panel** layout this installs: see *The panel* below.
-
-Try it in a window without touching your desktop: `plasmawindowed org.cbmonitor.island`.
-After updating, reload Plasma once: `systemctl --user restart plasma-plasmashell`.
+**Updating:** `git pull && ./install.sh`.
 
 ## Using it
 
@@ -113,7 +121,7 @@ tab then switches the *island's* own Do Not Disturb. Untick the setting to get P
 ## The panel
 
 `install.sh` also installs **CB Island Panel** (`org.cbmonitor.islandpanel`), a panel layout that draws no
-background, so the pill floats on the wallpaper. `cb-theme island on` uses it automatically. The island
+background, so the pill floats on the wallpaper. `./panel.sh on` (and `cb-theme island on`) use it automatically. The island
 panel must be **non-floating**: a floating panel only takes clicks where its background is drawn.
 
 ## Privacy
@@ -132,6 +140,9 @@ panel must be **non-floating**: a floating panel only takes clicks where its bac
 ## Files
 
 ```
+install.sh                         # install / update / remove (reloads Plasma)
+panel.sh                           # put the island on screen, move it, take it off
+diagnose.sh                        # read-only report for troubleshooting
 widgets/island/
 ├── metadata.json
 └── contents/
@@ -200,25 +211,25 @@ three, so any combination stays readable. Accent colours the play/start buttons 
 ## More than one monitor
 
 Pick the monitor in the widget's settings → General → **Show on monitor** (only shown with two or more screens),
-or with `cb-theme island screen N` (`cb-theme island screen` lists them and marks the primary). By default the
-island, dock and tray go on your **primary** monitor (System Settings → Display); `cb-theme island screen auto`
-goes back to that. Plasma's screen numbers don't always start at the primary. Both remember the
+or with `./panel.sh screen N` (`./panel.sh screen` lists them and marks the primary; `cb-theme island screen`
+does the same with the theme). By default the island goes on your **primary** monitor (System Settings →
+Display); `./panel.sh screen auto` goes back to that. Plasma's screen numbers don't always start at the primary. Both remember the
 choice, so switching themes puts the island back on the same monitor.
 
 ## Troubleshooting
 
-**Not on Bazzite?** Run `./island/diagnose.sh` (read-only). It writes `cb-island-report.txt` with your Plasma
+**Something not working?** Run `./diagnose.sh` (read-only). It writes `cb-island-report.txt` with your Plasma
 version, session, screens, panels and any island errors from the log; check it, then share it with a screenshot
 when asking for help.
 
 
 - **Settings (colours, sizes, tabs) do nothing after an update:** Plasma is still running the old island,
-  which also can't save the new settings. `./island/install.sh` now reloads Plasma itself; if you installed another
+  which also can't save the new settings. `./install.sh` now reloads Plasma itself; if you installed another
   way, run `systemctl --user restart plasma-plasmashell` (or log out and in). `diagnose.sh` flags this as
   **STALE**, and also lists how many island widgets you have (with two, settings changed on one don't show on
   the other).
 - **Nothing happens when I click the middle of the pill:** the island's panel is floating. Right-click
-  the panel → *Enter Edit Mode* → turn *Floating* off (or `cb-theme island off && cb-theme island on`).
+  the panel → *Enter Edit Mode* → turn *Floating* off (or `./panel.sh off && ./panel.sh on`).
 - **Calendar shows "Couldn't load":** use *Test links* in Connections; the link must start with
   `https://` or `webcal://`.
 - **Ask says the command wasn't found:** put the full path in the Command field

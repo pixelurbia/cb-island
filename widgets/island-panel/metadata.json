@@ -13,7 +13,7 @@
         "License": "MIT",
         "Name": "CB Island Panel",
         "Version": "1.0",
-        "Website": "https://github.com/pixelurbia/cb-monitor"
+        "Website": "https://github.com/pixelurbia/cb-island"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-ContainmentType": "Panel"
