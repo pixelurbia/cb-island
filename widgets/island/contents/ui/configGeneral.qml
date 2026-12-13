@@ -3,8 +3,27 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCMUtils
+import "adapters"
 
 KCMUtils.SimpleKCM {
+    id: page
+    property int cfg_islandScreen
+    property var screenList: []
+
+    // Screens as Plasma numbers them, named from Qt's list by matching position.
+    Helper { id: helper }
+    Component.onCompleted: helper.run(["screens"], function (r) {
+        if (!r || !r.screens) return
+        var qs = Qt.application.screens, list = []
+        for (var i = 0; i < r.screens.length; i++) {
+            var s = r.screens[i], name = ""
+            for (var j = 0; j < qs.length; j++)
+                if (qs[j].virtualX === s.x && qs[j].virtualY === s.y) name = qs[j].name
+            list.push({ value: s.id,
+                        text: (s.id === 0 ? i18n("Primary") : i18n("Screen %1", s.id)) + (name ? " · " + name : "") + " · " + s.w + "×" + s.h })
+        }
+        page.screenList = list
+    })
     property alias cfg_peekNotifications: peekNotifications.checked
     property alias cfg_peekTrackChange: peekTrackChange.checked
     property alias cfg_peekVolume: peekVolume.checked
@@ -19,6 +38,16 @@ KCMUtils.SimpleKCM {
     property var cfg_ignoredAppsDefault: []
 
     Kirigami.FormLayout {
+
+        QQC2.ComboBox {
+            id: screenBox
+            visible: page.screenList.length > 1
+            Kirigami.FormData.label: i18n("Show on monitor:")
+            textRole: "text"; valueRole: "value"
+            model: page.screenList
+            onModelChanged: currentIndex = Math.max(0, indexOfValue(page.cfg_islandScreen))
+            onActivated: page.cfg_islandScreen = currentValue
+        }
 
         QQC2.CheckBox {
             id: peekNotifications

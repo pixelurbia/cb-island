@@ -663,6 +663,53 @@ def frame(r, t, rt, b, l):
         body.append(f'<rect id="hint-{side}-margin" x="0" y="0" width="0" height="0" {clear}/>')
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{"".join(body)}</svg>\n'
 
+def plasma_script(js):
+    """Run a Plasma desktop script in plasmashell; returns what it print()ed (or None)."""
+    import subprocess
+    try:
+        p = subprocess.run(["dbus-send", "--session", "--print-reply", "--dest=org.kde.plasmashell", "/PlasmaShell",
+                            "org.kde.PlasmaShell.evaluateScript", "string:" + js],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if p.returncode != 0:
+        return None
+    m = re.search(r'string "(.*)"\s*$', p.stdout, re.S)
+    return m.group(1) if m else ""
+
+
+def screens():
+    """screens: the screens as Plasma numbers them (0 = primary) -> {"screens": [{id, x, y, w, h}]}."""
+    js = ("var o=[];for(var i=0;i<screenCount;i++){var g=screenGeometry(i);"
+          "o.push([i,g.x,g.y,g.width,g.height].join(','))}print(o.join(';'))")
+    raw = plasma_script(js)
+    if raw is None:
+        return out({"error": "couldn't ask Plasma for the screens"})
+    lst = []
+    for part in filter(None, raw.strip().split(";")):
+        i, x, y, w, hh = (int(v) for v in part.split(","))
+        lst.append({"id": i, "x": x, "y": y, "w": w, "h": hh})
+    out({"screens": lst})
+
+
+def move_screen(argv):
+    """move-screen PANEL_ID SCREEN: move the island's panel to a screen, and remember it for cb-theme."""
+    if len(argv) < 2 or not argv[0].isdigit() or not argv[1].isdigit():
+        return out({"error": "usage: move-screen PANEL_ID SCREEN"})
+    pid, sc = int(argv[0]), int(argv[1])
+    raw = plasma_script(f"var c=panelById({pid});if(c&&{sc}<screenCount){{c.screen={sc};print('ok')}}else print('no')")
+    if raw is None or raw.strip() != "ok":
+        return out({"error": "Plasma couldn't move the island (is that screen connected?)"})
+    try:
+        d = os.path.expanduser("~/.config/cb-monitor")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "island-screen"), "w") as f:
+            f.write(f"{sc}\n")
+    except OSError:
+        pass
+    out({"ok": True, "screen": sc})
+
+
 def frame_cmd(argv):
     """frame RADIUS TOP RIGHT BOTTOM LEFT: write a Plasma frame SVG for a rounded rect (blur shape)."""
     try:
@@ -695,6 +742,10 @@ if __name__ == "__main__":
             terminal(sys.argv[2:])
         elif cmd == "open":
             open_session(sys.argv[2:])
+        elif cmd == "screens":
+            screens()
+        elif cmd == "move-screen":
+            move_screen(sys.argv[2:])
         elif cmd == "frame":
             frame_cmd(sys.argv[2:])
         else:

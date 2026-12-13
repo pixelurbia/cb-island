@@ -49,8 +49,9 @@ PlasmaCore.Dialog {
     property string wallpaper: ""
 
     // Album colours for the wash (Isle tints the island with the cover's hue); artColors lives in mainItem.
-    readonly property color tint: Plasmoid.configuration.albumTint && media !== null && media.playing && artColors.source != ""
-                                  ? artColors.dominant : "transparent"
+    readonly property bool tintWanted: Plasmoid.configuration.albumTint && media !== null && media.playing
+                                       && media.hasPlayer && String(media.artUrl).length > 0
+    readonly property color tint: tintWanted && artColors.ready ? artColors.dominant : "transparent"
     property string mode: "hidden"          // hidden | peek | expanded
     property var peekItem: null             // { kind, title, detail, icon, art, accent, value, status, page }
     property string page: "media"
@@ -101,9 +102,37 @@ PlasmaCore.Dialog {
         Component.onCompleted: if (win.mode !== "hidden") content.frameMode = win.mode
         focus: true
 
-        Kirigami.ImageColors {
+        // Album colour, worked out on the main thread. (Kirigami.ImageColors crashed plasmashell when an
+        // island was created while music played: its background job outlived the widget.)
+        Canvas {
             id: artColors
-            source: win.media && win.media.hasPlayer ? win.media.artUrl : ""
+            visible: false
+            width: 12; height: 12
+            renderStrategy: Canvas.Immediate
+            property url art: win.tintWanted ? win.media.artUrl : ""
+            property bool ready: false
+            property color dominant: "transparent"
+            onArtChanged: {
+                ready = false
+                if (String(art).length) { if (isImageLoaded(art)) requestPaint(); else loadImage(art) }
+            }
+            onImageLoaded: requestPaint()
+            onPaint: {
+                if (!String(art).length || !isImageLoaded(art)) return
+                var ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+                ctx.drawImage(art, 0, 0, width, height)
+                var d = ctx.getImageData(0, 0, width, height).data
+                // Average, weighted towards colourful pixels so grey borders don't wash the hue out.
+                var r = 0, g = 0, b = 0, wsum = 0
+                for (var i = 0; i < d.length; i += 4) {
+                    var mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2])
+                    var wgt = 0.15 + (mx - mn) / 255
+                    r += d[i] * wgt; g += d[i + 1] * wgt; b += d[i + 2] * wgt; wsum += wgt
+                }
+                if (wsum > 0) { dominant = Qt.rgba(r / wsum / 255, g / wsum / 255, b / wsum / 255, 1); ready = true }
+                unloadImage(art)
+            }
         }
 
         Keys.onEscapePressed: win.closeRequested()

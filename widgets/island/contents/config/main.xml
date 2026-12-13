@@ -5,6 +5,10 @@
       http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
  <kcfgfile name=""/>
  <group name="General">
+  <entry name="islandScreen" type="Int">
+   <label>Plasma screen number the island's panel is on (-1 = not set yet)</label>
+   <default>-1</default>
+  </entry>
   <entry name="use24h" type="Bool">
    <label>Use 24-hour clock</label>
    <default>false</default>

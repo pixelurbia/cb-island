@@ -22,7 +22,7 @@ cd island
 
 Then add it to the top of the screen, either way:
 
-- **With the CB Monitor theme:** `cb-theme island on`
+- **With the CB Monitor theme:** `cb-theme island on` (with or without the CB dock)
 - **On its own:** create a new panel at the top, set it to *not floating* and *fit content*, and add the
   **CB Island** widget to it. For the clean look (no panel background behind the pill), use the
   **CB Island Panel** layout this installs: see *The panel* below.
@@ -153,6 +153,12 @@ widgets/island/
         └── js/                    # time formatting, LRC parser
 widgets/island-panel/              # background-free panel layout
 ```
+
+## More than one monitor
+
+Pick the monitor in the widget's settings → General → **Show on monitor** (only shown with two or more screens),
+or with `cb-theme island screen N` (`cb-theme island screen` lists them; 0 is the primary). Both remember the
+choice, so switching themes puts the island back on the same monitor.
 
 ## Troubleshooting
 

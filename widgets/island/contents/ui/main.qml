@@ -32,6 +32,26 @@ PlasmoidItem {
 
     readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
                                     || Plasmoid.formFactor === PlasmaCore.Types.Vertical
+
+    // ---- Which monitor: the "Show on monitor" setting moves this widget's panel (Plasma scripting via the helper).
+    readonly property int panelId: Plasmoid.containment ? Plasmoid.containment.id : -1
+    readonly property int panelScreen: Plasmoid.containment ? Plasmoid.containment.screen : -1
+    function syncScreen() {   // the setting shows where the panel really is
+        if (inPanel && panelScreen >= 0 && Plasmoid.configuration.islandScreen !== panelScreen)
+            Plasmoid.configuration.islandScreen = panelScreen
+    }
+    onPanelScreenChanged: syncScreen()
+    Connections {
+        target: Plasmoid.configuration
+        function onIslandScreenChanged() {
+            var want = Plasmoid.configuration.islandScreen
+            if (!root.inPanel || want < 0 || want === root.panelScreen || root.panelId < 0) return
+            helper.run(["move-screen", String(root.panelId), String(want)], function (r) {
+                if (!r || r.error) { console.warn("CB Island: couldn't move to screen", want, r ? r.error : ""); root.syncScreen() }
+            })
+        }
+    }
+
     preferredRepresentation: inPanel ? compactRepresentation : fullRepresentation
 
     // ---- Adapters ----
@@ -68,7 +88,7 @@ PlasmoidItem {
     TimerState { id: timerState }
     TodoList { id: todoList }
     Binding { target: Look; property: "glass"; value: Plasmoid.configuration.glassStyle > 0 && root.wallpaper.length > 0 }
-    Helper { id: helper }
+    Helper { id: helper; Component.onCompleted: root.syncScreen() }
     CalendarFeed { id: calendarFeed; helper: helper }
     UsageFeed { id: usageFeed; helper: helper }
     Assistant { id: assistant; helper: helper }
