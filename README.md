@@ -162,6 +162,14 @@ Quick switches for **Wi-Fi**, **Bluetooth**, **Airplane mode**, **Microphone** (
 (click an app's icon to mute it). It uses Plasma's own network, Bluetooth, brightness and sound parts; anything your
 PC doesn't have is left out.
 
+## Search (Meta+Space)
+
+Press **Meta+Space** anywhere to open the island on **Search**. It's Plasma's own search (KRunner): apps,
+files, open windows, settings, Steam games, a calculator (type `12*7`), unit conversion and any KRunner
+plugins you have. Type, then **Enter** for the highlighted result; **Up/Down** to pick another; **Esc** clears,
+then closes. Press Meta+Space again to close it. Change the shortcut in the widget's settings →
+**Keyboard Shortcuts**.
+
 ## Clipboard and Shelf tabs
 
 **Clipboard** shows Plasma's clipboard history (text, images and files): search it, click an entry to copy it

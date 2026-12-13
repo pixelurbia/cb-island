@@ -36,6 +36,25 @@ PlasmoidItem {
         })
     }
 
+    // ---- Search: the widget's keyboard shortcut (Meta+Space by default) opens the Search tab ----
+    function openSearch() {
+        if (islandState === "expanded" && page === "search") { islandState = "collapsed"; return }
+        peekQueue.clear()
+        page = "search"
+        islandState = "expanded"
+    }
+    Connections {
+        target: Plasmoid
+        function onActivated() { root.openSearch() }
+    }
+    Component.onCompleted: {
+        // Give the widget Meta+Space once; after that whatever you set in its Keyboard Shortcuts settings stays.
+        if (inPanel && !Plasmoid.configuration.searchShortcutSet) {
+            if (!Plasmoid.globalShortcut || Plasmoid.globalShortcut.toString() === "") Plasmoid.globalShortcut = "Meta+Space"
+            Plasmoid.configuration.searchShortcutSet = true
+        }
+    }
+
     function toggle() {
         if (islandState === "expanded") {
             islandState = "collapsed"

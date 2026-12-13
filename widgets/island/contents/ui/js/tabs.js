@@ -3,6 +3,7 @@
 // Order and hidden tabs are saved as comma-separated ids (tabOrder, hiddenTabs); per-tab heights as JSON (tabHeights).
 
 var ALL = [
+    { id: "search", label: "Search", icon: "search-symbolic" },
     { id: "media", label: "Music", icon: "emblem-music-symbolic" },
     { id: "lyrics", label: "Lyrics", icon: "view-media-lyrics", note: "when lyrics are on" },
     { id: "notifications", label: "Notifications", icon: "notifications-symbolic" },
@@ -19,7 +20,7 @@ var ALL = [
 
 var MIN_HEIGHT = 236
 var DEFAULT_HEIGHT = 236
-var DEFAULT_HEIGHTS = { controls: 340, clipboard: 300 }    // tabs that start taller
+var DEFAULT_HEIGHTS = { controls: 340, clipboard: 300, search: 330 }    // tabs that start taller
 
 function defaultHeight(id) { return DEFAULT_HEIGHTS[id] || DEFAULT_HEIGHT }
 

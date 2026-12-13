@@ -96,6 +96,7 @@
   <entry name="assistantFolder" type="String">
    <default></default>
   </entry>
+  <entry name="searchShortcutSet" type="Bool"><default>false</default></entry>
   <entry name="shelfItems" type="String"><default></default></entry>
   <entry name="tabOrder" type="String"><default></default></entry>
   <entry name="hiddenTabs" type="String"><default></default></entry>

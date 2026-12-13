@@ -68,6 +68,7 @@ PlasmaCore.Dialog {
     readonly property bool lyricsOn: lyrics !== null && Plasmoid.configuration.lyricsEnabled
     readonly property var tabs: {
         var t = [
+            { id: "search", icon: "search-symbolic", label: "Search", accent: Look.indigo },
             { id: "media", icon: "emblem-music-symbolic", label: "Music", accent: Look.pink },
             { id: "notifications", icon: "notifications-symbolic", label: "Notifications", accent: Look.blue,
               badge: notify !== null && notify.count > 0 && !notify.dnd },
@@ -432,6 +433,7 @@ PlasmaCore.Dialog {
                             case "controls": return controlsPage
                             case "clipboard": return clipboardPage
                             case "shelf": return shelfPage
+                            case "search": return searchPage
                             case "usage": return win.usage !== null ? usagePage : unavailable
                             case "ask": return win.assistant !== null ? askPage : unavailable
                             }
@@ -517,6 +519,17 @@ PlasmaCore.Dialog {
             }
         } }
         Component { id: shelfPage; ShelfPage {} }
+        // Search needs Plasma's KRunner module (milou); if it's missing the tab says so.
+        Component { id: searchPage; Loader {
+            source: "pages/SearchPage.qml"
+            Connections { target: parent.item; ignoreUnknownSignals: true; function onDone() { win.closeRequested() } }
+            Text {
+                anchors.centerIn: parent
+                visible: parent.status === Loader.Error
+                text: "Plasma's search (KRunner) isn't available"
+                color: Look.text3; font.pixelSize: Look.fs(12)
+            }
+        } }
         Component {
             id: unavailable
             Item {
