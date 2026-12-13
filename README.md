@@ -181,6 +181,9 @@ shelf only remembers where the files are; nothing is copied, and removing an ite
 
 ## Tabs, height and corners
 
+Changes on the **Appearance** and **Tabs** settings pages show on the island as you make them; **Apply**/**OK**
+keeps them and **Cancel** puts things back.
+
 Settings → **Tabs**: untick a tab to hide it and use the arrows to reorder. Every tab has its own height: drag the
 handle at the bottom of the open island, and it stays that height (double-click the handle, or use the reset button
 in Settings → Tabs, to go back). Settings → Appearance → **Island corners** / **Pill corners** set the roundness;

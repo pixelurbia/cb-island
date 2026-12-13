@@ -7,6 +7,11 @@ import org.kde.kquickcontrols as KQC
 
 KCMUtils.SimpleKCM {
     id: page
+    signal configurationChanged()
+    // Changes show on the island as you make them; Apply/OK keeps them, Cancel undoes them.
+    LivePreview { id: preview; form: page; keys: ["islandColor", "textColor", "accentColor", "islandRadius", "pillRadius", "pillWidth", "pillHeight", "textSize", "pillTextSize"] }
+    function saveConfig() { preview.commit() }
+    Component.onDestruction: preview.revert()
     property alias cfg_glassStyle: glassStyle.currentIndex
     property alias cfg_albumTint: albumTint.checked
     property alias cfg_colorfulTabs: colorfulTabs.checked

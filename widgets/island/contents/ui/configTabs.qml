@@ -8,6 +8,11 @@ import "js/tabs.js" as Tabs
 // Settings → Tabs: which tabs show, their order, and each tab's height.
 KCMUtils.SimpleKCM {
     id: page
+    signal configurationChanged()
+    // Changes show on the island as you make them; Apply/OK keeps them, Cancel undoes them.
+    LivePreview { id: preview; form: page; keys: ["tabOrder", "hiddenTabs", "tabHeights"] }
+    function saveConfig() { preview.commit() }
+    Component.onDestruction: preview.revert()
     property string cfg_tabOrder
     property string cfg_hiddenTabs
     property string cfg_tabHeights
