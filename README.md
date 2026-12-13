@@ -156,6 +156,11 @@ widgets/island-panel/              # background-free panel layout
 
 ## Troubleshooting
 
+**Not on Bazzite?** Run `./island/diagnose.sh` (read-only). It writes `cb-island-report.txt` with your Plasma
+version, session, screens, panels and any island errors from the log; check it, then share it with a screenshot
+when asking for help.
+
+
 - **Nothing happens when I click the middle of the pill:** the island's panel is floating. Right-click
   the panel → *Enter Edit Mode* → turn *Floating* off (or `cb-theme island off && cb-theme island on`).
 - **Calendar shows "Couldn't load":** use *Test links* in Connections; the link must start with
