@@ -162,12 +162,23 @@ Quick switches for **Wi-Fi**, **Bluetooth**, **Airplane mode**, **Microphone** (
 (click an app's icon to mute it). It uses Plasma's own network, Bluetooth, brightness and sound parts; anything your
 PC doesn't have is left out.
 
+## Clipboard and Shelf tabs
+
+**Clipboard** shows Plasma's clipboard history (text, images and files): search it, click an entry to copy it
+again, star the ones you want to keep, drag one out into another app, or clear the history (click twice).
+
+**Shelf** holds files for later: drop files on the pill (you get a short "Added to the Shelf" popup) or on the
+open island, then drag them out (one at a time, or **Drag all**) into any app or folder, or click to open. The
+shelf only remembers where the files are; nothing is copied, and removing an item leaves the file alone.
+
 ## Tabs, height and corners
 
 Settings → **Tabs**: untick a tab to hide it and use the arrows to reorder. Every tab has its own height: drag the
 handle at the bottom of the open island, and it stays that height (double-click the handle, or use the reset button
 in Settings → Tabs, to go back). Settings → Appearance → **Island corners** / **Pill corners** set the roundness;
-the blur behind the pill follows.
+the blur behind the pill follows. **Pill width** and **Pill height** set the pill's size (it still widens for a
+playing track or timer; the top panel grows to fit a taller pill), and **Island text size** / **Pill text size**
+scale the text (70–160%).
 
 ## Colours
 

@@ -46,7 +46,7 @@ Flickable {
                 Text {
                     text: section.modelData.title
                     color: Look.text2
-                    font.pixelSize: 11; font.weight: Font.DemiBold
+                    font.pixelSize: Look.fs(11); font.weight: Font.DemiBold
                 }
                 Loader {
                     id: loader

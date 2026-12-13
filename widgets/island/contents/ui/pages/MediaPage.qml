@@ -62,7 +62,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.topMargin: 4
                 text: page.media.title || "Unknown track"
-                font.pixelSize: 18; font.weight: Font.DemiBold; font.letterSpacing: -0.2
+                font.pixelSize: Look.fs(18); font.weight: Font.DemiBold; font.letterSpacing: -0.2
                 color: Look.text
                 elide: Text.ElideRight; maximumLineCount: 1
                 textFormat: Text.PlainText
@@ -71,7 +71,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.topMargin: 2
                 text: [page.media.artist, page.media.album].filter(function (x) { return !!x }).join(" — ")
-                font.pixelSize: 13
+                font.pixelSize: Look.fs(13)
                 color: Look.text2
                 elide: Text.ElideRight; maximumLineCount: 1
                 textFormat: Text.PlainText
@@ -92,13 +92,13 @@ Item {
                 Layout.topMargin: 4
                 Text {
                     text: page.fmt(page.media.positionMs)
-                    font.pixelSize: 11; font.weight: Font.Medium; font.features: Look.tnum
+                    font.pixelSize: Look.fs(11); font.weight: Font.Medium; font.features: Look.tnum
                     color: Look.text2
                 }
                 Item { Layout.fillWidth: true }
                 Text {
                     text: "-" + page.fmt(Math.max(0, page.media.lengthMs - page.media.positionMs))
-                    font.pixelSize: 11; font.weight: Font.Medium; font.features: Look.tnum
+                    font.pixelSize: Look.fs(11); font.weight: Font.Medium; font.features: Look.tnum
                     color: Look.text2
                 }
             }
@@ -175,7 +175,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "Nothing playing"
-            font.pixelSize: 14; font.weight: Font.Medium
+            font.pixelSize: Look.fs(14); font.weight: Font.Medium
             color: Look.text2
         }
     }

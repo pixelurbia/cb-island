@@ -45,7 +45,7 @@ Row {
                     visible: tab.open
                     anchors.verticalCenter: parent.verticalCenter
                     text: tab.modelData.label
-                    font.pixelSize: 13; font.weight: Font.DemiBold
+                    font.pixelSize: Look.fs(13); font.weight: Font.DemiBold
                     color: Look.text
                 }
             }

@@ -50,7 +50,16 @@ ContainmentItem {
 
     // The pill is min(thickness - 6, 30) tall, centred: work out the blur shape from that.
     readonly property int thickness: root.vertical ? root.width : root.height
-    readonly property int pillHeight: Math.min(thickness - 6, 30)
+    readonly property int pillHeight: Math.min(thickness - 6, pillHeightSetting)
+    // The pill's height setting lives on the CB Island widget (Settings → Appearance → Pill size).
+    readonly property int pillHeightSetting: {
+        var a = root.Plasmoid.applets
+        for (var i = 0; i < a.length; i++)
+            if (a[i] && a[i].pluginName === "org.cbmonitor.island" && a[i].configuration
+                    && a[i].configuration.pillHeight !== undefined)
+                return Math.max(20, a[i].configuration.pillHeight)
+        return 30
+    }
     readonly property int pillInset: Math.max(0, Math.floor((thickness - pillHeight) / 2))
     property string pillFrame: ""
     // The pill's corner setting lives on the CB Island widget (Settings → Appearance); 99 = fully round.

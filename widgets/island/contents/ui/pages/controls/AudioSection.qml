@@ -35,7 +35,7 @@ ColumnLayout {
                     anchors.centerIn: parent
                     text: dev ? dev.description : ""
                     color: current ? Look.inverse : Look.text
-                    font.pixelSize: 10; font.weight: Font.Medium
+                    font.pixelSize: Look.fs(10); font.weight: Font.Medium
                     width: Math.min(implicitWidth, 220); elide: Text.ElideRight
                 }
                 MouseArea {

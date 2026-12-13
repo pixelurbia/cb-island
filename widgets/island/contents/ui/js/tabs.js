@@ -11,13 +11,15 @@ var ALL = [
     { id: "calendar", label: "Calendar", icon: "view-calendar-symbolic" },
     { id: "system", label: "System", icon: "speedometer-symbolic" },
     { id: "controls", label: "Controls", icon: "configure-symbolic" },
+    { id: "clipboard", label: "Clipboard", icon: "edit-paste-symbolic" },
+    { id: "shelf", label: "Shelf", icon: "folder-download-symbolic" },
     { id: "ask", label: "Ask", icon: "dialog-messages-symbolic" },
     { id: "usage", label: "AI Usage", icon: "office-chart-bar-symbolic", note: "when usage tracking is on" }
 ]
 
 var MIN_HEIGHT = 236
 var DEFAULT_HEIGHT = 236
-var DEFAULT_HEIGHTS = { controls: 340 }    // tabs that start taller
+var DEFAULT_HEIGHTS = { controls: 340, clipboard: 300 }    // tabs that start taller
 
 function defaultHeight(id) { return DEFAULT_HEIGHTS[id] || DEFAULT_HEIGHT }
 

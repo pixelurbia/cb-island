@@ -37,7 +37,7 @@ Item {
             width: list.width
             text: modelData.text || "♪"
             wrapMode: Text.Wrap
-            font.pixelSize: dist === 0 ? 18 : 14
+            font.pixelSize: Look.fs(dist === 0 ? 18 : 14)
             font.weight: dist === 0 ? Font.Bold : Font.Medium
             color: Look.text
             opacity: dist === 0 ? 1 : dist === 1 ? 0.55 : dist === 2 ? 0.35 : 0.2
@@ -56,7 +56,7 @@ Item {
         visible: page.lyrics.status !== "ready"
         text: ({ loading: "Searching for lyrics…", none: "No synced lyrics for this song",
                  error: "Lyrics unavailable" })[page.lyrics.status] || "Nothing playing"
-        font.pixelSize: 14; font.weight: Font.Medium
+        font.pixelSize: Look.fs(14); font.weight: Font.Medium
         color: Look.text2
     }
 
@@ -70,7 +70,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: (page.lyrics.offsetMs > 0 ? "+" : "") + (page.lyrics.offsetMs / 1000).toFixed(1)
-            font.pixelSize: 10; font.weight: Font.DemiBold; font.features: Look.tnum
+            font.pixelSize: Look.fs(10); font.weight: Font.DemiBold; font.features: Look.tnum
             color: Look.text3
         }
         IconButton { size: 26; iconSize: 12; icon: "list-remove-symbolic"; iconColor: Look.text2; onClicked: page.lyrics.offsetMs -= 500 }

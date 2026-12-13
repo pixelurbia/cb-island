@@ -56,13 +56,13 @@ Item {
                         spacing: 6
                         Text {
                             text: card.modelData.label
-                            font.pixelSize: 12; font.weight: Font.DemiBold
+                            font.pixelSize: Look.fs(12); font.weight: Font.DemiBold
                             color: Look.text2
                         }
                         Item { Layout.fillWidth: true }
                         Text {
                             text: card.small
-                            font.pixelSize: 11; font.weight: Font.Medium; font.features: Look.tnum
+                            font.pixelSize: Look.fs(11); font.weight: Font.Medium; font.features: Look.tnum
                             color: Look.text3
                         }
                     }
@@ -81,13 +81,13 @@ Item {
                             Text {
                                 Layout.preferredWidth: 34
                                 text: memRow.modelData.name
-                                font.pixelSize: 11; font.weight: Font.Medium
+                                font.pixelSize: Look.fs(11); font.weight: Font.Medium
                                 color: Look.text2
                             }
                             Text {
                                 Layout.preferredWidth: 34
                                 text: Math.round(memRow.modelData.pct) + "%"
-                                font.pixelSize: 14; font.weight: Font.Normal; font.features: Look.tnum
+                                font.pixelSize: Look.fs(14); font.weight: Font.Normal; font.features: Look.tnum
                                 color: page.tint(memRow.modelData.pct)
                             }
                             LevelBar {
@@ -98,7 +98,7 @@ Item {
                             }
                             Text {
                                 text: memRow.modelData.used + " / " + memRow.modelData.total + " GB"
-                                font.pixelSize: 10; font.features: Look.tnum
+                                font.pixelSize: Look.fs(10); font.features: Look.tnum
                                 color: Look.text3
                             }
                         }
@@ -106,7 +106,7 @@ Item {
                     Text {
                         visible: card.modelData.key === "ram" && !page.stats.hasSwap
                         text: "No swap"
-                        font.pixelSize: 10; color: Look.text3
+                        font.pixelSize: Look.fs(10); color: Look.text3
                     }
 
                     RowLayout {
@@ -115,7 +115,7 @@ Item {
                         spacing: 10
                         Text {
                             text: card.big
-                            font.pixelSize: 18; font.weight: Font.Normal; font.features: Look.tnum
+                            font.pixelSize: Look.fs(18); font.weight: Font.Normal; font.features: Look.tnum
                             color: card.pct >= 0 ? page.tint(card.pct) : Look.text
                         }
                         // CPU gets a sparkline; the others a level bar.

@@ -15,6 +15,27 @@ PlasmoidItem {
     // "collapsed" | "peek" | "expanded". Not called `state`: every Item already has one.
     property string islandState: "collapsed"
 
+    // ---- Shelf: files dropped on the pill or island ----
+    function addToShelf(urls) {
+        var a = []
+        try { a = JSON.parse(Plasmoid.configuration.shelfItems || "[]") } catch (e) {}
+        if (!Array.isArray(a)) a = []
+        var added = 0
+        for (var i = 0; i < urls.length; i++) {
+            var u = String(urls[i])
+            if (u.length && a.indexOf(u) < 0) { a.push(u); added++ }
+        }
+        Plasmoid.configuration.shelfItems = JSON.stringify(a)
+        if (islandState === "expanded") { page = "shelf"; return }
+        peekQueue.push({
+            kind: "shelf", priority: 3,
+            title: added === 1 ? "Added to the Shelf" : "Added " + added + " to the Shelf",
+            detail: a.length + (a.length === 1 ? " item" : " items") + " on the Shelf",
+            icon: "folder-download-symbolic",
+            ttlMs: 2200, page: "shelf"
+        })
+    }
+
     function toggle() {
         if (islandState === "expanded") {
             islandState = "collapsed"
@@ -94,7 +115,20 @@ PlasmoidItem {
     Binding { target: Look; property: "dark"; value: Plasmoid.configuration.accentColor || "#1c1c1e" }
     Binding { target: Look; property: "radiusIsland"; value: Math.max(0, Plasmoid.configuration.islandRadius) }
     Binding { target: Look; property: "radiusPill"; value: Math.max(0, Plasmoid.configuration.pillRadius) }
-    Helper { id: helper; Component.onCompleted: root.syncScreen() }
+    Binding { target: Look; property: "fontScale"; value: Math.max(50, Plasmoid.configuration.textSize) / 100 }
+    Binding { target: Look; property: "pillFontScale"; value: Math.max(50, Plasmoid.configuration.pillTextSize) / 100 }
+    Helper { id: helper; Component.onCompleted: { root.syncScreen(); root.syncPanelHeight() } }
+
+    // A taller pill needs a thicker panel: the panel is the pill height + 8 (at least the usual 38).
+    function syncPanelHeight() {
+        if (!inPanel || panelId < 0) return
+        var want = Math.max(38, Plasmoid.configuration.pillHeight + 8)
+        helper.run(["panel-height", String(panelId), String(want)], function (r) {})
+    }
+    Connections {
+        target: Plasmoid.configuration
+        function onPillHeightChanged() { root.syncPanelHeight() }
+    }
     CalendarFeed { id: calendarFeed; helper: helper }
     UsageFeed { id: usageFeed; helper: helper }
     Assistant { id: assistant; helper: helper }
@@ -291,6 +325,7 @@ PlasmoidItem {
         id: pill
         expanded: root.islandState === "expanded"
         onClicked: root.toggle()
+        onFilesDropped: function (urls) { root.addToShelf(urls) }
         media: root.media
         notify: root.notify
         timer: timerState
@@ -339,6 +374,7 @@ PlasmoidItem {
         visible: root.islandState === "expanded" || expandHide.running
 
         onPageRequested: function(id) { root.page = id }
+        onFilesDropped: function (urls) { root.addToShelf(urls) }
         onCloseRequested: root.islandState = "collapsed"
 
         onVisibleChanged: {

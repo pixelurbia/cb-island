@@ -25,13 +25,13 @@ Item {
         spacing: 8
         Text {
             text: "Notifications"
-            font.pixelSize: 15; font.weight: Font.DemiBold
+            font.pixelSize: Look.fs(15); font.weight: Font.DemiBold
             color: Look.text
         }
         Text {
             visible: page.notify.count > 0
             text: page.notify.count
-            font.pixelSize: 13; font.weight: Font.DemiBold; font.features: Look.tnum
+            font.pixelSize: Look.fs(13); font.weight: Font.DemiBold; font.features: Look.tnum
             color: Look.text3
         }
         Item { Layout.fillWidth: true }
@@ -101,13 +101,13 @@ Item {
                             Layout.fillWidth: true
                             text: Look.plain(card.modelData.summary) || card.modelData.appName
                             textFormat: Text.PlainText
-                            font.pixelSize: 13; font.weight: Font.DemiBold
+                            font.pixelSize: Look.fs(13); font.weight: Font.DemiBold
                             color: Look.text
                             elide: Text.ElideRight; maximumLineCount: 1
                         }
                         Text {
                             text: page.ago(card.modelData.created)
-                            font.pixelSize: 11; font.features: Look.tnum
+                            font.pixelSize: Look.fs(11); font.features: Look.tnum
                             color: Look.text3
                         }
                     }
@@ -116,7 +116,7 @@ Item {
                         visible: text.length > 0
                         text: Look.plain(card.modelData.body)
                         textFormat: Text.PlainText
-                        font.pixelSize: 12
+                        font.pixelSize: Look.fs(12)
                         color: Look.text2
                         elide: Text.ElideRight; maximumLineCount: 1
                     }
@@ -145,7 +145,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "No notifications"
-            font.pixelSize: 14; font.weight: Font.Medium
+            font.pixelSize: Look.fs(14); font.weight: Font.Medium
             color: Look.text2
         }
     }

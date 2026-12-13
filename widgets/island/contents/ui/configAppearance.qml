@@ -15,6 +15,10 @@ KCMUtils.SimpleKCM {
     property string cfg_accentColor
     property alias cfg_islandRadius: islandRadius.value
     property alias cfg_pillRadius: pillRadius.value
+    property alias cfg_pillWidth: pillWidth.value
+    property alias cfg_textSize: textSize.value
+    property alias cfg_pillTextSize: pillTextSize.value
+    property alias cfg_pillHeight: pillHeight.value
 
     // Presets: background, text, accent. "" = the built-in default.
     readonly property var presets: [
@@ -47,11 +51,46 @@ KCMUtils.SimpleKCM {
             valueFromText: function (t) { return parseInt(t) || 0 }
         }
         QQC2.SpinBox {
+            id: textSize
+            Kirigami.FormData.label: i18n("Island text size:")
+            from: 70; to: 160; stepSize: 5
+            textFromValue: function (v) { return v + "%" }
+            valueFromText: function (t) { return parseInt(t) || 100 }
+        }
+        QQC2.SpinBox {
+            id: pillTextSize
+            Kirigami.FormData.label: i18n("Pill text size:")
+            from: 70; to: 160; stepSize: 5
+            textFromValue: function (v) { return v + "%" }
+            valueFromText: function (t) { return parseInt(t) || 100 }
+        }
+        Item { Kirigami.FormData.isSection: true }
+        QQC2.SpinBox {
+            id: pillWidth
+            Kirigami.FormData.label: i18n("Pill width:")
+            from: 40; to: 400; stepSize: 2
+            textFromValue: function (v) { return v + " px" }
+            valueFromText: function (t) { return parseInt(t) || 118 }
+        }
+        QQC2.SpinBox {
+            id: pillHeight
+            Kirigami.FormData.label: i18n("Pill height:")
+            from: 20; to: 60
+            textFromValue: function (v) { return v + " px" }
+            valueFromText: function (t) { return parseInt(t) || 30 }
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("Defaults: 118 × 30. The pill still widens to fit a playing track or a timer; the top panel grows to fit a taller pill.")
+        }
+        QQC2.SpinBox {
             id: pillRadius
             Kirigami.FormData.label: i18n("Pill corners:")
-            from: 0; to: 15
-            textFromValue: function (v) { return v >= 15 ? i18n("Round") : v + " px" }
-            valueFromText: function (t) { return parseInt(t) || 15 }
+            from: 0; to: 30
+            textFromValue: function (v) { return v * 2 >= pillHeight.value ? i18n("Round") : v + " px" }
+            valueFromText: function (t) { return parseInt(t) || 30 }
         }
         Item { Kirigami.FormData.isSection: true }
         RowLayout {

@@ -41,7 +41,7 @@ RowLayout {
         Layout.preferredWidth: 130
         text: row.label
         color: row.muted ? Look.text3 : Look.text
-        font.pixelSize: 11; font.weight: Font.Medium
+        font.pixelSize: Look.fs(11); font.weight: Font.Medium
         elide: Text.ElideRight
     }
     LevelBar {
@@ -56,7 +56,7 @@ RowLayout {
         horizontalAlignment: Text.AlignRight
         text: row.muted ? "off" : Math.round(row.shown * 100) + "%"
         color: Look.text2
-        font.pixelSize: 10; font.features: Look.tnum
+        font.pixelSize: Look.fs(10); font.features: Look.tnum
     }
     Timer {
         id: flush

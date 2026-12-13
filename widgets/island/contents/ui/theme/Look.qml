@@ -49,11 +49,15 @@ QtObject {
     // ---- type ----
     readonly property string font: ""               // empty = the system sans font
     readonly property var tnum: ({ "tnum": 1 })    // tabular numbers for clocks and counters
+    property real fontScale: 1.0                    // Settings → Appearance → Text size (island)
+    property real pillFontScale: 1.0                // Settings → Appearance → Text size (pill)
+    function fs(px) { return Math.max(7, Math.round(px * fontScale)) }
+    function fsPill(px) { return Math.max(7, Math.round(px * pillFontScale)) }
 
     // ---- shape ----
     property real radiusIsland: 32                         // Settings → Appearance → Corners
     readonly property real radiusPeek: Math.min(26, radiusIsland)
-    property real radiusPill: 15                           // capped at half the pill's height (= fully round)
+    property real radiusPill: 30                           // capped at half the pill's height (= fully round)
     readonly property real radiusCard: 12
     readonly property real radiusTile: 8
 

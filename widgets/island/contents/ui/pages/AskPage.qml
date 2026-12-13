@@ -62,7 +62,7 @@ Item {
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
                         text: row.thinking ? "…" : row.msg.content
-                        font.pixelSize: 13
+                        font.pixelSize: Look.fs(13)
                         color: row.mine ? Look.inverse : row.msg.role === "error" ? Look.red : Look.text
                         selectionColor: Qt.rgba(Look.purple.r, Look.purple.g, Look.purple.b, 0.3)
                         // Natural one-line width, so short answers get short bubbles.
@@ -102,13 +102,13 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "Ask " + page.assistant.label
-                    font.pixelSize: 14; font.weight: Font.DemiBold
+                    font.pixelSize: Look.fs(14); font.weight: Font.DemiBold
                     color: Look.text
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "Change the AI client in the widget's settings → Connections"
-                    font.pixelSize: 11
+                    font.pixelSize: Look.fs(11)
                     color: Look.text3
                 }
             }
@@ -123,7 +123,7 @@ Item {
                 Layout.fillWidth: true
                 text: page.openError.length ? page.openError : "Continue this chat in"
                 elide: Text.ElideRight
-                font.pixelSize: 11
+                font.pixelSize: Look.fs(11)
                 color: page.openError.length ? Look.red : Look.text3
             }
             PillButton {
@@ -160,7 +160,7 @@ Item {
                         background: null
                         placeholderText: page.assistant.busy ? "Waiting for " + page.assistant.label + "…" : "Ask " + page.assistant.label + "…"
                         wrapMode: TextEdit.Wrap
-                        font.pixelSize: 13
+                        font.pixelSize: Look.fs(13)
                         color: Look.text
                         verticalAlignment: TextEdit.AlignVCenter
                         Keys.onReturnPressed: function (e) {

@@ -37,7 +37,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: tile.label
                 color: tile.on ? Look.inverse : Look.text
-                font.pixelSize: 12; font.weight: Font.DemiBold
+                font.pixelSize: Look.fs(12); font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
             Text {
@@ -45,7 +45,7 @@ Rectangle {
                 visible: text.length > 0
                 text: tile.detail
                 color: tile.on ? Qt.rgba(Look.inverse.r, Look.inverse.g, Look.inverse.b, 0.7) : Look.text2
-                font.pixelSize: 10
+                font.pixelSize: Look.fs(10)
                 elide: Text.ElideRight
             }
         }

@@ -71,7 +71,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: Qt.locale().standaloneMonthName(page.shownMonth) + (page.shownYear !== page.today.getFullYear() ? " " + page.shownYear : "")
-                    font.pixelSize: 12; font.weight: Font.DemiBold
+                    font.pixelSize: Look.fs(12); font.weight: Font.DemiBold
                     color: Look.red
                     elide: Text.ElideRight
                     leftPadding: 2
@@ -100,7 +100,7 @@ Item {
                         width: grid.cell; height: 15
                         horizontalAlignment: Text.AlignHCenter
                         text: Qt.locale().dayName((index + page.firstDow) % 7, Locale.NarrowFormat)
-                        font.pixelSize: 9; font.weight: Font.DemiBold
+                        font.pixelSize: Look.fs(9); font.weight: Font.DemiBold
                         color: Look.text3
                     }
                 }
@@ -131,7 +131,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: parent.modelData.day
-                            font.pixelSize: 11; font.weight: parent.modelData.isToday ? Font.DemiBold : Font.Normal
+                            font.pixelSize: Look.fs(11); font.weight: parent.modelData.isToday ? Font.DemiBold : Font.Normal
                             font.features: Look.tnum
                             color: parent.modelData.isToday ? Look.inverse : parent.modelData.inMonth ? Look.text : Look.text3
                         }
@@ -160,7 +160,7 @@ Item {
                 spacing: 8
                 Text {
                     text: page.selected.getDate()
-                    font.pixelSize: 30; font.weight: Font.Light; font.letterSpacing: -0.8
+                    font.pixelSize: Look.fs(30); font.weight: Font.Light; font.letterSpacing: -0.8
                     font.features: Look.tnum
                     color: Look.text
                 }
@@ -170,14 +170,14 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: page.selected.toLocaleDateString(Qt.locale(), "dddd").toUpperCase()
-                        font.pixelSize: 11; font.weight: Font.DemiBold; font.letterSpacing: 0.6
+                        font.pixelSize: Look.fs(11); font.weight: Font.DemiBold; font.letterSpacing: 0.6
                         color: Look.red
                         elide: Text.ElideRight
                     }
                     Text {
                         Layout.fillWidth: true
                         text: page.selected.toLocaleDateString(Qt.locale(), "MMMM yyyy") + " · Week " + page.isoWeek(page.selected)
-                        font.pixelSize: 12
+                        font.pixelSize: Look.fs(12)
                         color: Look.text2
                         elide: Text.ElideRight
                     }
@@ -203,7 +203,7 @@ Item {
                         : page.feed.loading && page.feed.lastFetch === 0 ? "Loading…"
                         : page.feed.errors.length && page.feed.events.length === 0 ? "Couldn't load: " + page.feed.errors[0]
                         : "No events"
-                    font.pixelSize: 12; color: Look.text3
+                    font.pixelSize: Look.fs(12); color: Look.text3
                     wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                 }
                 delegate: Rectangle {
@@ -227,7 +227,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 122
                         text: ev.modelData.allDay ? "All day" : page.timeOf(ev.modelData.start) + " – " + page.timeOf(ev.modelData.end)
-                        font.pixelSize: 11; font.features: Look.tnum
+                        font.pixelSize: Look.fs(11); font.features: Look.tnum
                         color: Look.text2
                         elide: Text.ElideRight
                     }
@@ -236,7 +236,7 @@ Item {
                         anchors.right: join.visible ? join.left : parent.right; anchors.rightMargin: 10
                         anchors.verticalCenter: parent.verticalCenter
                         text: ev.modelData.title + (ev.modelData.location && !ev.modelData.join ? "  ·  " + ev.modelData.location : "")
-                        font.pixelSize: 13; font.weight: Font.Medium
+                        font.pixelSize: Look.fs(13); font.weight: Font.Medium
                         color: Look.text
                         elide: Text.ElideRight; maximumLineCount: 1; textFormat: Text.PlainText
                     }

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
 import "parts"
 import "theme"
@@ -14,6 +15,8 @@ Item {
     id: pill
 
     signal clicked()
+    signal filesDropped(var urls)
+    readonly property bool dropHover: shelfDrop.containsDrag
     property bool expanded: false
     property var media: null
     property var notify: null
@@ -30,8 +33,11 @@ Item {
     readonly property bool leftSign: hasMedia || timing || unseen
     readonly property bool rightSign: playing || (notify !== null && notify.dnd)
 
-    implicitWidth: Math.max(118, row.implicitWidth + 26)
-    implicitHeight: 30
+    // Settings → Appearance → Pill size. Content (a playing track, a timer) can make it wider.
+    readonly property int setWidth: Math.max(40, Plasmoid.configuration.pillWidth)
+    readonly property int setHeight: Math.max(20, Plasmoid.configuration.pillHeight)
+    implicitWidth: Math.max(setWidth, row.implicitWidth + 26)
+    implicitHeight: setHeight
     Layout.minimumWidth: implicitWidth
     Layout.preferredWidth: implicitWidth
     Layout.fillHeight: true
@@ -62,7 +68,7 @@ Item {
         id: shape
         anchors.centerIn: parent
         width: parent.width
-        height: Math.min(parent.height - 6, 30)
+        height: Math.min(parent.height - 6, pill.setHeight)
         radius: Math.min(Look.radiusPill, height / 2)
         // Same veil as the island: solid white, or milky over the glass.
         color: !pill.glass ? Look.island
@@ -164,7 +170,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Qt.formatTime(pill.now, Qt.locale().timeFormat(Locale.ShortFormat))
-                font.pixelSize: 15; font.weight: Font.Normal; font.letterSpacing: -0.2
+                font.pixelSize: Look.fsPill(15); font.weight: Font.Normal; font.letterSpacing: -0.2
                 font.features: Look.tnum
                 color: Look.text
             }
@@ -191,4 +197,13 @@ Item {
         }
     }
 
+
+    // Drop files on the pill to put them on the Shelf.
+    DropArea {
+        id: shelfDrop
+        anchors.fill: parent
+        onDropped: function (drop) {
+            if (drop.hasUrls && drop.urls.length) { pill.filesDropped(drop.urls); drop.accept(Qt.CopyAction) }
+        }
+    }
 }

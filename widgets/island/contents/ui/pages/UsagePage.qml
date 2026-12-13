@@ -52,28 +52,28 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Rectangle { width: 8; height: 8; radius: 4; color: "#d97757" }   // Claude's clay
-                    Text { text: "Claude Code"; font.pixelSize: 13; font.weight: Font.DemiBold; color: Look.text }
+                    Text { text: "Claude Code"; font.pixelSize: Look.fs(13); font.weight: Font.DemiBold; color: Look.text }
                     Item { Layout.fillWidth: true }
                     Text {
                         text: page.c ? page.c.lastModel.replace(/^claude-/, "") : ""
-                        font.pixelSize: 11; color: Look.text3
+                        font.pixelSize: Look.fs(11); color: Look.text3
                     }
                 }
 
                 // 5-hour window
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: "5-hour"; font.pixelSize: 12; font.weight: Font.Medium; color: Look.text2; Layout.preferredWidth: 50 }
+                    Text { text: "5-hour"; font.pixelSize: Look.fs(12); font.weight: Font.Medium; color: Look.text2; Layout.preferredWidth: 50 }
                     Text {
                         text: page.c && page.c.blockActive ? page.usage.short(page.c.blockTokens) + (page.usage.blockBudget > 0 ? " / " + page.usage.short(page.usage.blockBudget) : "") : "idle"
-                        font.pixelSize: 15; font.weight: Font.Normal; font.features: Look.tnum
+                        font.pixelSize: Look.fs(15); font.weight: Font.Normal; font.features: Look.tnum
                         color: page.usage.blockPct >= 0.8 ? page.barColor(page.usage.blockPct) : Look.text
                     }
                     Item { Layout.fillWidth: true }
                     Text {
                         visible: page.c && page.c.blockActive
                         text: "resets in " + page.until(page.c ? page.c.blockResetsAt : "")
-                        font.pixelSize: 11; font.features: Look.tnum; color: Look.text3
+                        font.pixelSize: Look.fs(11); font.features: Look.tnum; color: Look.text3
                     }
                 }
                 LevelBar {
@@ -87,16 +87,16 @@ Item {
                 // Week: daily bars
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: "7 days"; font.pixelSize: 12; font.weight: Font.Medium; color: Look.text2; Layout.preferredWidth: 50 }
+                    Text { text: "7 days"; font.pixelSize: Look.fs(12); font.weight: Font.Medium; color: Look.text2; Layout.preferredWidth: 50 }
                     Text {
                         text: page.c ? page.usage.short(page.c.weekTokens) + (page.usage.weekBudget > 0 ? " / " + page.usage.short(page.usage.weekBudget) : "") : ""
-                        font.pixelSize: 15; font.weight: Font.Normal; font.features: Look.tnum
+                        font.pixelSize: Look.fs(15); font.weight: Font.Normal; font.features: Look.tnum
                         color: page.usage.weekPct >= 0.8 ? page.barColor(page.usage.weekPct) : Look.text
                     }
                     Item { Layout.fillWidth: true }
                     Text {
                         text: page.c ? page.c.weekRequests + " requests" : ""
-                        font.pixelSize: 11; font.features: Look.tnum; color: Look.text3
+                        font.pixelSize: Look.fs(11); font.features: Look.tnum; color: Look.text3
                     }
                 }
                 Row {
@@ -142,12 +142,12 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Rectangle { width: 8; height: 8; radius: 4; color: Look.teal }
-                    Text { text: page.showOpen ? "OpenCode" : "Local AI"; font.pixelSize: 13; font.weight: Font.DemiBold; color: Look.text }
+                    Text { text: page.showOpen ? "OpenCode" : "Local AI"; font.pixelSize: Look.fs(13); font.weight: Font.DemiBold; color: Look.text }
                     Item { Layout.fillWidth: true }
                     Text {
                         visible: page.showOpen
                         text: page.o ? page.o.lastModel : ""
-                        font.pixelSize: 11; color: Look.text3
+                        font.pixelSize: Look.fs(11); color: Look.text3
                         elide: Text.ElideLeft; Layout.maximumWidth: 110
                     }
                 }
@@ -157,18 +157,18 @@ Item {
                     spacing: 6
                     Text {
                         text: page.o ? page.o.todayMessages : "0"
-                        font.pixelSize: 26; font.weight: Font.Light; font.features: Look.tnum; font.letterSpacing: -0.5
+                        font.pixelSize: Look.fs(26); font.weight: Font.Light; font.features: Look.tnum; font.letterSpacing: -0.5
                         color: Look.text
                     }
                     Text {
                         Layout.alignment: Qt.AlignBaseline
-                        text: "replies today"; font.pixelSize: 12; color: Look.text2
+                        text: "replies today"; font.pixelSize: Look.fs(12); color: Look.text2
                     }
                 }
                 Text {
                     visible: page.showOpen
                     text: page.o ? page.o.weekMessages + " this week" + (page.o.weekTokens > 0 ? " · " + page.usage.short(page.o.weekTokens) + " tokens" : "") : ""
-                    font.pixelSize: 11; font.features: Look.tnum; color: Look.text3
+                    font.pixelSize: Look.fs(11); font.features: Look.tnum; color: Look.text3
                 }
                 Item { Layout.fillHeight: true; visible: page.showOpen && page.showLocal }
 
@@ -189,7 +189,7 @@ Item {
                             Layout.fillWidth: true
                             text: srv.modelData.kind + " · " + (srv.modelData.state === "locked" ? "needs API token"
                                   : srv.modelData.models.length ? srv.modelData.models.join(", ") : "no model loaded")
-                            font.pixelSize: 11; color: Look.text2
+                            font.pixelSize: Look.fs(11); color: Look.text2
                             elide: Text.ElideRight
                         }
                     }
@@ -197,7 +197,7 @@ Item {
                 Text {
                     visible: page.showLocal && page.liveServers.length === 0
                     text: "No local LLM server running"
-                    font.pixelSize: 11; color: Look.text3
+                    font.pixelSize: Look.fs(11); color: Look.text3
                 }
             }
         }
@@ -210,7 +210,7 @@ Item {
         text: page.usage.error.length ? "Couldn't read usage: " + page.usage.error
             : page.c === null ? "Reading usage…"
             : "No Claude Code or OpenCode logs found on this computer.\nIf they live somewhere else, set the folders in the widget's settings → Connections."
-        font.pixelSize: 13; color: Look.text2
+        font.pixelSize: Look.fs(13); color: Look.text2
         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
     }
 }

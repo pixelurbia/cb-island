@@ -35,14 +35,14 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: page.hasTime ? page.mmss(page.timer.remainingMs) : page.timer.workMin + ":00"
-                    font.pixelSize: 24; font.weight: Font.Light; font.features: Look.tnum
+                    font.pixelSize: Look.fs(24); font.weight: Font.Light; font.features: Look.tnum
                     font.letterSpacing: -0.5
                     color: Look.text
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: page.timer.phase === "focus" ? "Focus" : page.onBreak ? "Break" : page.hasTime ? "Timer" : "Ready"
-                    font.pixelSize: 12; font.weight: Font.Medium
+                    font.pixelSize: Look.fs(12); font.weight: Font.Medium
                     color: page.onBreak ? Look.green : Look.text2
                 }
             }
@@ -100,14 +100,14 @@ Item {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: stepper.modelData.label
-                                font.pixelSize: 12; font.weight: Font.Medium
+                                font.pixelSize: Look.fs(12); font.weight: Font.Medium
                                 color: Look.text2
                                 rightPadding: 4
                             }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: stepper.modelData.value
-                                font.pixelSize: 13; font.weight: Font.Normal; font.features: Look.tnum
+                                font.pixelSize: Look.fs(13); font.weight: Font.Normal; font.features: Look.tnum
                                 color: Look.text
                                 width: 20; horizontalAlignment: Text.AlignHCenter
                             }
@@ -121,7 +121,7 @@ Item {
                                     Text {
                                         anchors.centerIn: parent
                                         text: parent.modelData < 0 ? "−" : "+"
-                                        font.pixelSize: 15; font.weight: Font.Medium
+                                        font.pixelSize: Look.fs(15); font.weight: Font.Medium
                                         color: Look.text
                                     }
                                     MouseArea {
@@ -146,7 +146,7 @@ Item {
                 spacing: 6
                 Text {
                     text: "Quick"
-                    font.pixelSize: 12; font.weight: Font.Medium
+                    font.pixelSize: Look.fs(12); font.weight: Font.Medium
                     color: Look.text3
                     rightPadding: 2
                 }

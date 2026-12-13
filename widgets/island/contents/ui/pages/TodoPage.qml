@@ -22,12 +22,12 @@ Item {
         spacing: 8
         Text {
             text: "Reminders"
-            font.pixelSize: 15; font.weight: Font.DemiBold
+            font.pixelSize: Look.fs(15); font.weight: Font.DemiBold
             color: Look.orange
         }
         Text {
             text: page.todo ? page.todo.openCount + page.timed.length : 0
-            font.pixelSize: 13; font.weight: Font.DemiBold; font.features: Look.tnum
+            font.pixelSize: Look.fs(13); font.weight: Font.DemiBold; font.features: Look.tnum
             color: Look.orange
             opacity: 0.7
         }
@@ -63,7 +63,7 @@ Item {
                 placeholderText: "New reminder — start with a time like 14:30 for an alert"
                 placeholderTextColor: Look.text3
                 color: Look.text
-                font.pixelSize: 13
+                font.pixelSize: Look.fs(13)
                 background: null
                 leftPadding: 0
                 selectionColor: Qt.rgba(1, 0.58, 0, 0.3)
@@ -133,7 +133,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: row.modelData.title
-                    font.pixelSize: 13
+                    font.pixelSize: Look.fs(13)
                     color: row.modelData.done ? Look.text3 : Look.text
                     font.strikeout: row.modelData.done
                     elide: Text.ElideRight; maximumLineCount: 1
@@ -142,7 +142,7 @@ Item {
                 Text {
                     visible: row.modelData.timed
                     text: row.modelData.time || ""
-                    font.pixelSize: 12; font.weight: Font.DemiBold; font.features: Look.tnum
+                    font.pixelSize: Look.fs(12); font.weight: Font.DemiBold; font.features: Look.tnum
                     color: Look.orange
                 }
                 IconButton {
@@ -166,7 +166,7 @@ Item {
         anchors.centerIn: list
         visible: list.count === 0
         text: "Nothing to remember"
-        font.pixelSize: 14; font.weight: Font.Medium
+        font.pixelSize: Look.fs(14); font.weight: Font.Medium
         color: Look.text2
     }
 }

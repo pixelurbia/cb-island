@@ -13,6 +13,7 @@ Item {
     property color iconColor: filled ? Look.inverse : Look.text
     property string tip: ""
     signal clicked()
+    readonly property bool hovered: area.containsMouse
 
     implicitWidth: size; implicitHeight: size
     opacity: enabled ? 1 : 0.35

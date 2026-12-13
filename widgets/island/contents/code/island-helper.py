@@ -719,6 +719,15 @@ def move_screen(argv):
     out({"ok": True, "screen": sc})
 
 
+def panel_height(argv):
+    """panel-height PANEL_ID PX: set the island panel's thickness (so a taller pill fits). No-op if already that."""
+    if len(argv) < 2 or not argv[0].isdigit() or not argv[1].isdigit():
+        return out({"error": "usage: panel-height PANEL_ID PX"})
+    pid, px = int(argv[0]), max(24, min(96, int(argv[1])))
+    raw = plasma_script(f"var c=panelById({pid});if(c){{if(c.height!={px})c.height={px};print('ok')}}else print('no')")
+    out({"ok": raw is not None and raw.strip() == "ok", "height": px})
+
+
 def frame_cmd(argv):
     """frame RADIUS TOP RIGHT BOTTOM LEFT: write a Plasma frame SVG for a rounded rect (blur shape)."""
     try:
@@ -753,6 +762,8 @@ if __name__ == "__main__":
             open_session(sys.argv[2:])
         elif cmd == "screens":
             screens()
+        elif cmd == "panel-height":
+            panel_height(sys.argv[2:])
         elif cmd == "move-screen":
             move_screen(sys.argv[2:])
         elif cmd == "frame":

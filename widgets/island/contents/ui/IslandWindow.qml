@@ -62,6 +62,7 @@ PlasmaCore.Dialog {
     signal peekClicked()
     signal peekDismissed()
     signal closeRequested()
+    signal filesDropped(var urls)
 
     // ---- tabs ----
     readonly property bool lyricsOn: lyrics !== null && Plasmoid.configuration.lyricsEnabled
@@ -74,7 +75,10 @@ PlasmaCore.Dialog {
             { id: "todo", icon: "checkbox-symbolic", label: "Reminders", accent: Look.orange },
             { id: "calendar", icon: "view-calendar-symbolic", label: "Calendar", accent: Look.red },
             { id: "system", icon: "speedometer-symbolic", label: "System", accent: Look.indigo },
-            { id: "controls", icon: "configure-symbolic", label: "Controls", accent: Look.blue }
+            { id: "controls", icon: "configure-symbolic", label: "Controls", accent: Look.blue },
+            { id: "clipboard", icon: "edit-paste-symbolic", label: "Clipboard", accent: Look.teal },
+            { id: "shelf", icon: "folder-download-symbolic", label: "Shelf", accent: Look.orange,
+              badge: Plasmoid.configuration.shelfItems.length > 2 }
         ]
         if (assistant !== null) t.push({ id: "ask", icon: "dialog-messages-symbolic", label: "Ask", accent: Look.purple })
         if (usage !== null && usage.wanted) t.push({ id: "usage", icon: "office-chart-bar-symbolic", label: "AI Usage", accent: Look.teal })
@@ -184,6 +188,14 @@ PlasmaCore.Dialog {
             lastWheel = Date.now()
         }
 
+        // Files dropped anywhere on the open island go on the Shelf.
+        DropArea {
+            anchors.fill: parent
+            onDropped: function (drop) {
+                if (drop.hasUrls && drop.urls.length) { win.filesDropped(drop.urls); drop.accept(Qt.CopyAction) }
+            }
+        }
+
         IslandShape {
             id: shape
             anchors.fill: parent
@@ -192,6 +204,8 @@ PlasmaCore.Dialog {
             // Each tab's own height (drag the handle at the bottom; remembered in the settings).
             fullHeight: win.dragHeight > 0 ? win.dragHeight : win.heightFor(win.page)
             instant: win.dragHeight > 0
+            pillWidth: Math.max(40, Plasmoid.configuration.pillWidth)
+            pillHeight: Math.max(20, Plasmoid.configuration.pillHeight)
             glassStyle: Plasmoid.configuration.glassStyle
             wallpaper: win.wallpaper
             tint: win.tint
@@ -266,7 +280,7 @@ PlasmaCore.Dialog {
                             Layout.fillWidth: true
                             text: win.peekItem ? win.peekItem.title : ""
                             textFormat: Text.PlainText
-                            font.pixelSize: 14; font.weight: Font.DemiBold
+                            font.pixelSize: Look.fs(14); font.weight: Font.DemiBold
                             color: Look.text
                             elide: Text.ElideRight; maximumLineCount: 1
                         }
@@ -275,7 +289,7 @@ PlasmaCore.Dialog {
                             visible: text.length > 0
                             text: win.peekItem && win.peekItem.detail ? win.peekItem.detail : ""
                             textFormat: Text.PlainText
-                            font.pixelSize: 12
+                            font.pixelSize: Look.fs(12)
                             color: Look.text2
                             elide: Text.ElideRight; maximumLineCount: 1
                         }
@@ -291,7 +305,7 @@ PlasmaCore.Dialog {
                     Text {
                         visible: !!(win.peekItem && win.peekItem.value !== undefined)
                         text: win.peekItem && win.peekItem.value !== undefined ? Math.round(win.peekItem.value * 100) + "%" : ""
-                        font.pixelSize: 14; font.weight: Font.DemiBold; font.features: Look.tnum
+                        font.pixelSize: Look.fs(14); font.weight: Font.DemiBold; font.features: Look.tnum
                         color: Look.text
                         Layout.preferredWidth: 38
                         horizontalAlignment: Text.AlignRight
@@ -306,7 +320,7 @@ PlasmaCore.Dialog {
                             id: statusText
                             anchors.centerIn: parent
                             text: win.peekItem && win.peekItem.status ? win.peekItem.status : ""
-                            font.pixelSize: 12; font.weight: Font.DemiBold
+                            font.pixelSize: Look.fs(12); font.weight: Font.DemiBold
                             color: win.peekItem && (win.peekItem.statusAccent || win.peekItem.accent) ? Look.inverse : Look.text
                         }
                     }
@@ -362,7 +376,7 @@ PlasmaCore.Dialog {
                                     var s = Math.ceil(win.timer.remainingMs / 1000)
                                     return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2)
                                 }
-                                font.pixelSize: 13; font.weight: Font.Normal; font.features: Look.tnum
+                                font.pixelSize: Look.fs(13); font.weight: Font.Normal; font.features: Look.tnum
                                 color: Look.text
                             }
                         }
@@ -378,7 +392,7 @@ PlasmaCore.Dialog {
                             anchors.verticalCenter: parent.verticalCenter
                             property date now: new Date()
                             text: Qt.formatTime(now, Qt.locale().timeFormat(Locale.ShortFormat))
-                            font.pixelSize: 13; font.weight: Font.Normal; font.features: Look.tnum
+                            font.pixelSize: Look.fs(13); font.weight: Font.Normal; font.features: Look.tnum
                             color: Look.text
                             Timer {
                                 interval: 10000; repeat: true
@@ -416,6 +430,8 @@ PlasmaCore.Dialog {
                             case "calendar": return calendarPage
                             case "system": return win.stats !== null ? systemPage : unavailable
                             case "controls": return controlsPage
+                            case "clipboard": return clipboardPage
+                            case "shelf": return shelfPage
                             case "usage": return win.usage !== null ? usagePage : unavailable
                             case "ask": return win.assistant !== null ? askPage : unavailable
                             }
@@ -490,13 +506,24 @@ PlasmaCore.Dialog {
         Component { id: askPage; AskPage { assistant: win.assistant; island: shape } }
         Component { id: systemPage; SystemPage { stats: win.stats } }
         Component { id: controlsPage; ControlsPage {} }
+        // Clipboard needs Plasma's clipboard module; if it's missing the tab says so.
+        Component { id: clipboardPage; Loader {
+            source: "pages/ClipboardPage.qml"
+            Text {
+                anchors.centerIn: parent
+                visible: parent.status === Loader.Error
+                text: "Plasma's clipboard (Klipper) isn't available"
+                color: Look.text3; font.pixelSize: Look.fs(12)
+            }
+        } }
+        Component { id: shelfPage; ShelfPage {} }
         Component {
             id: unavailable
             Item {
                 Text {
                     anchors.centerIn: parent
                     text: "Not available"
-                    font.pixelSize: 14; font.weight: Font.Medium
+                    font.pixelSize: Look.fs(14); font.weight: Font.Medium
                     color: Look.text3
                 }
             }
