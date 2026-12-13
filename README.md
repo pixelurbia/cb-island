@@ -163,7 +163,9 @@ three, so any combination stays readable. Accent colours the play/start buttons 
 ## More than one monitor
 
 Pick the monitor in the widget's settings → General → **Show on monitor** (only shown with two or more screens),
-or with `cb-theme island screen N` (`cb-theme island screen` lists them; 0 is the primary). Both remember the
+or with `cb-theme island screen N` (`cb-theme island screen` lists them and marks the primary). By default the
+island, dock and tray go on your **primary** monitor (System Settings → Display); `cb-theme island screen auto`
+goes back to that. Plasma's screen numbers don't always start at the primary. Both remember the
 choice, so switching themes puts the island back on the same monitor.
 
 ## Troubleshooting

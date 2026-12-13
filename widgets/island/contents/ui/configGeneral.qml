@@ -20,7 +20,7 @@ KCMUtils.SimpleKCM {
             for (var j = 0; j < qs.length; j++)
                 if (qs[j].virtualX === s.x && qs[j].virtualY === s.y) name = qs[j].name
             list.push({ value: s.id,
-                        text: (s.id === 0 ? i18n("Primary") : i18n("Screen %1", s.id)) + (name ? " · " + name : "") + " · " + s.w + "×" + s.h })
+                        text: i18n("Screen %1", s.id) + (s.primary ? " (" + i18n("primary") + ")" : "") + (name ? " · " + name : "") + " · " + s.w + "×" + s.h })
         }
         page.screenList = list
     })

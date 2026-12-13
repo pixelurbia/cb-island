@@ -685,10 +685,19 @@ def screens():
     raw = plasma_script(js)
     if raw is None:
         return out({"error": "couldn't ask Plasma for the screens"})
+    # Plasma's screen 0 isn't always the primary monitor: find it from KDE's display settings by position.
+    prim = None
+    try:
+        import subprocess
+        outs = json.loads(subprocess.run(["kscreen-doctor", "-j"], capture_output=True, text=True, timeout=5).stdout)["outputs"]
+        p = min((o for o in outs if o.get("enabled")), key=lambda o: o.get("priority") or 99)["pos"]
+        prim = (p["x"], p["y"])
+    except Exception:
+        pass
     lst = []
     for part in filter(None, raw.strip().split(";")):
         i, x, y, w, hh = (int(v) for v in part.split(","))
-        lst.append({"id": i, "x": x, "y": y, "w": w, "h": hh})
+        lst.append({"id": i, "x": x, "y": y, "w": w, "h": hh, "primary": (x, y) == prim if prim else i == 0})
     out({"screens": lst})
 
 
