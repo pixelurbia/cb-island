@@ -154,6 +154,14 @@ widgets/island/
 widgets/island-panel/              # background-free panel layout
 ```
 
+## Controls tab
+
+Quick switches for **Wi-Fi**, **Bluetooth**, **Airplane mode**, **Microphone** (lit = muted), **Night Light**
+(pause/resume) and **Dark mode** (swaps to your other colour scheme), then a **brightness** slider per monitor
+(laptop screens and monitors with DDC/CI), the **output device** and its volume, and a **volume slider per app**
+(click an app's icon to mute it). It uses Plasma's own network, Bluetooth, brightness and sound parts; anything your
+PC doesn't have is left out.
+
 ## Tabs, height and corners
 
 Settings → **Tabs**: untick a tab to hide it and use the arrows to reorder. Every tab has its own height: drag the

@@ -73,7 +73,8 @@ PlasmaCore.Dialog {
             { id: "focus", icon: "chronometer-symbolic", label: "Focus", accent: Look.green },
             { id: "todo", icon: "checkbox-symbolic", label: "Reminders", accent: Look.orange },
             { id: "calendar", icon: "view-calendar-symbolic", label: "Calendar", accent: Look.red },
-            { id: "system", icon: "speedometer-symbolic", label: "System", accent: Look.indigo }
+            { id: "system", icon: "speedometer-symbolic", label: "System", accent: Look.indigo },
+            { id: "controls", icon: "configure-symbolic", label: "Controls", accent: Look.blue }
         ]
         if (assistant !== null) t.push({ id: "ask", icon: "dialog-messages-symbolic", label: "Ask", accent: Look.purple })
         if (usage !== null && usage.wanted) t.push({ id: "usage", icon: "office-chart-bar-symbolic", label: "AI Usage", accent: Look.teal })
@@ -94,11 +95,11 @@ PlasmaCore.Dialog {
     function heightFor(id) {
         var h = tabHeights[id]
         if (h === undefined && id === "ask") h = Plasmoid.configuration.askHeight   // older setting
-        return Math.max(Tabs.MIN_HEIGHT, h || Tabs.DEFAULT_HEIGHT)
+        return Math.max(Tabs.MIN_HEIGHT, h || Tabs.defaultHeight(id))
     }
     function saveHeight(id, h) {
         var m = Tabs.parseHeights(Plasmoid.configuration.tabHeights)
-        m[id] = Math.round(h)
+        if (h === null) delete m[id]; else m[id] = Math.round(h)
         Plasmoid.configuration.tabHeights = JSON.stringify(m)
     }
     function tabIndex(id) {
@@ -414,6 +415,7 @@ PlasmaCore.Dialog {
                             case "todo": return todoPage
                             case "calendar": return calendarPage
                             case "system": return win.stats !== null ? systemPage : unavailable
+                            case "controls": return controlsPage
                             case "usage": return win.usage !== null ? usagePage : unavailable
                             case "ask": return win.assistant !== null ? askPage : unavailable
                             }
@@ -471,7 +473,7 @@ PlasmaCore.Dialog {
                         }
                         onReleased: { win.saveHeight(win.page, win.dragHeight); win.dragHeight = -1 }
                         onCanceled: win.dragHeight = -1
-                        onDoubleClicked: win.saveHeight(win.page, Tabs.DEFAULT_HEIGHT)
+                        onDoubleClicked: win.saveHeight(win.page, null)
                     }
                 }
             }
@@ -487,6 +489,7 @@ PlasmaCore.Dialog {
         Component { id: usagePage; UsagePage { usage: win.usage } }
         Component { id: askPage; AskPage { assistant: win.assistant; island: shape } }
         Component { id: systemPage; SystemPage { stats: win.stats } }
+        Component { id: controlsPage; ControlsPage {} }
         Component {
             id: unavailable
             Item {
