@@ -1,11 +1,13 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
 import "pages"
 import "parts"
 import "theme"
+import "js/tabs.js" as Tabs
 
 // IslandWindow: the popup under the pill. It holds one IslandShape that is either an
 // alert ("peek") or the expanded island with tabs. Mouse wheel anywhere on the island
@@ -76,7 +78,28 @@ PlasmaCore.Dialog {
         if (assistant !== null) t.push({ id: "ask", icon: "dialog-messages-symbolic", label: "Ask", accent: Look.purple })
         if (usage !== null && usage.wanted) t.push({ id: "usage", icon: "office-chart-bar-symbolic", label: "AI Usage", accent: Look.teal })
         if (lyricsOn) t.splice(1, 0, { id: "lyrics", icon: "view-media-lyrics", label: "Lyrics", accent: Look.purple })
-        return t
+        // Your order and hidden tabs (Settings → Tabs).
+        return Tabs.arrange(t, Plasmoid.configuration.tabOrder, Plasmoid.configuration.hiddenTabs)
+    }
+    // The open page was hidden or isn't available: go to the first tab.
+    onTabsChanged: if (mode === "expanded" && !hasTab(page) && tabs.length) pageRequested(tabs[0].id)
+    function hasTab(id) {
+        for (var i = 0; i < tabs.length; i++) if (tabs[i].id === id) return true
+        return false
+    }
+
+    // ---- height: each tab remembers its own (drag the handle at the bottom; Settings → Tabs resets) ----
+    readonly property var tabHeights: Tabs.parseHeights(Plasmoid.configuration.tabHeights)
+    property real dragHeight: -1            // live height while the handle is dragged; saved on release
+    function heightFor(id) {
+        var h = tabHeights[id]
+        if (h === undefined && id === "ask") h = Plasmoid.configuration.askHeight   // older setting
+        return Math.max(Tabs.MIN_HEIGHT, h || Tabs.DEFAULT_HEIGHT)
+    }
+    function saveHeight(id, h) {
+        var m = Tabs.parseHeights(Plasmoid.configuration.tabHeights)
+        m[id] = Math.round(h)
+        Plasmoid.configuration.tabHeights = JSON.stringify(m)
     }
     function tabIndex(id) {
         for (var i = 0; i < tabs.length; i++) if (tabs[i].id === id) return i
@@ -165,8 +188,9 @@ PlasmaCore.Dialog {
             anchors.fill: parent
             anchors.topMargin: 8
             mode: win.mode
-            // The Ask tab is taller, and its height can be dragged (saved in the settings).
-            fullHeight: win.page === "ask" ? Math.max(236, Plasmoid.configuration.askHeight) : 236
+            // Each tab's own height (drag the handle at the bottom; remembered in the settings).
+            fullHeight: win.dragHeight > 0 ? win.dragHeight : win.heightFor(win.page)
+            instant: win.dragHeight > 0
             glassStyle: Plasmoid.configuration.glassStyle
             wallpaper: win.wallpaper
             tint: win.tint
@@ -409,6 +433,45 @@ PlasmaCore.Dialog {
                             pageArea.dir = i >= pageArea.lastIndex ? 1 : -1
                             pageArea.lastIndex = i
                         }
+                    }
+                }
+
+                // Drag handle: makes this tab taller or shorter (saved per tab when you let go).
+                Item {
+                    id: grip
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 2
+                    width: 80; height: 14
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 36; height: 4; radius: 2
+                        color: gripArea.containsMouse || gripArea.pressed ? Look.text2 : Look.text3
+                        opacity: gripArea.containsMouse || gripArea.pressed ? 0.9 : 0.45
+                    }
+                    MouseArea {
+                        id: gripArea
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        hoverEnabled: true
+                        cursorShape: Qt.SizeVerCursor
+                        preventStealing: true
+                        property real startY: 0
+                        property real startH: 0
+                        onPressed: function (m) {
+                            startY = mapToGlobal(m.x, m.y).y
+                            startH = win.heightFor(win.page)
+                            win.dragHeight = startH
+                        }
+                        onPositionChanged: function (m) {
+                            if (!pressed) return
+                            var maxH = Math.max(300, (Screen.desktopAvailableHeight || 1000) - 140)
+                            var h = Math.round(startH + mapToGlobal(m.x, m.y).y - startY)
+                            win.dragHeight = Math.max(Tabs.MIN_HEIGHT, Math.min(maxH, h))
+                        }
+                        onReleased: { win.saveHeight(win.page, win.dragHeight); win.dragHeight = -1 }
+                        onCanceled: win.dragHeight = -1
+                        onDoubleClicked: win.saveHeight(win.page, Tabs.DEFAULT_HEIGHT)
                     }
                 }
             }

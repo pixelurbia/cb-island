@@ -13,6 +13,8 @@ KCMUtils.SimpleKCM {
     property string cfg_islandColor
     property string cfg_textColor
     property string cfg_accentColor
+    property alias cfg_islandRadius: islandRadius.value
+    property alias cfg_pillRadius: pillRadius.value
 
     // Presets: background, text, accent. "" = the built-in default.
     readonly property var presets: [
@@ -37,6 +39,21 @@ KCMUtils.SimpleKCM {
             opacity: 0.7
             text: i18n("Glass shows your desktop wallpaper, blurred, behind the island. Plasma doesn't let widgets blur the windows underneath, so over a window you still see the frosted wallpaper.")
         }
+        QQC2.SpinBox {
+            id: islandRadius
+            Kirigami.FormData.label: i18n("Island corners:")
+            from: 0; to: 60
+            textFromValue: function (v) { return v + " px" }
+            valueFromText: function (t) { return parseInt(t) || 0 }
+        }
+        QQC2.SpinBox {
+            id: pillRadius
+            Kirigami.FormData.label: i18n("Pill corners:")
+            from: 0; to: 15
+            textFromValue: function (v) { return v >= 15 ? i18n("Round") : v + " px" }
+            valueFromText: function (t) { return parseInt(t) || 15 }
+        }
+        Item { Kirigami.FormData.isSection: true }
         RowLayout {
             Kirigami.FormData.label: i18n("Colours:")
             spacing: Kirigami.Units.smallSpacing

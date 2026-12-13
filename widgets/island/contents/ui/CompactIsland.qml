@@ -63,7 +63,7 @@ Item {
         anchors.centerIn: parent
         width: parent.width
         height: Math.min(parent.height - 6, 30)
-        radius: height / 2
+        radius: Math.min(Look.radiusPill, height / 2)
         // Same veil as the island: solid white, or milky over the glass.
         color: !pill.glass ? Look.island
              : pill.glassStyle === 1 ? Look.alpha(Look.island, Look.veil(0.48)) : Look.alpha(Look.island, Look.veil(0.30))

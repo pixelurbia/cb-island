@@ -96,6 +96,11 @@
   <entry name="assistantFolder" type="String">
    <default></default>
   </entry>
+  <entry name="tabOrder" type="String"><default></default></entry>
+  <entry name="hiddenTabs" type="String"><default></default></entry>
+  <entry name="tabHeights" type="String"><default></default></entry>
+  <entry name="islandRadius" type="Int"><default>32</default></entry>
+  <entry name="pillRadius" type="Int"><default>15</default></entry>
   <entry name="askHeight" type="Int">
    <default>420</default>
   </entry>

@@ -53,9 +53,19 @@ ContainmentItem {
     readonly property int pillHeight: Math.min(thickness - 6, 30)
     readonly property int pillInset: Math.max(0, Math.floor((thickness - pillHeight) / 2))
     property string pillFrame: ""
+    // The pill's corner setting lives on the CB Island widget (Settings → Appearance); 99 = fully round.
+    readonly property int pillRadiusSetting: {
+        var a = root.Plasmoid.applets
+        for (var i = 0; i < a.length; i++)
+            if (a[i] && a[i].pluginName === "org.cbmonitor.island" && a[i].configuration
+                    && a[i].configuration.pillRadius !== undefined)
+                return Math.max(0, a[i].configuration.pillRadius)
+        return 99
+    }
+    readonly property int pillCorner: Math.min(pillRadiusSetting, Math.floor(pillHeight / 2))
     readonly property string frameCmd: thickness > 0
         ? "python3 -I '" + Qt.resolvedUrl("../code/frame.py").toString().replace("file://", "") + "' "
-          + Math.floor(pillHeight / 2) + " " + pillInset + " 0 " + (thickness - pillHeight - pillInset) + " 0"
+          + Math.max(1, pillCorner) + " " + pillInset + " 0 " + (thickness - pillHeight - pillInset) + " 0"
         : ""
     onFrameCmdChanged: if (frameCmd.length) frameSource.connectSource(frameCmd)
     P5Support.DataSource {

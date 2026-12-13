@@ -92,6 +92,8 @@ PlasmoidItem {
     Binding { target: Look; property: "island"; value: Plasmoid.configuration.islandColor || "#ffffff" }
     Binding { target: Look; property: "text"; value: Plasmoid.configuration.textColor || "#1c1c1e" }
     Binding { target: Look; property: "dark"; value: Plasmoid.configuration.accentColor || "#1c1c1e" }
+    Binding { target: Look; property: "radiusIsland"; value: Math.max(0, Plasmoid.configuration.islandRadius) }
+    Binding { target: Look; property: "radiusPill"; value: Math.max(0, Plasmoid.configuration.pillRadius) }
     Helper { id: helper; Component.onCompleted: root.syncScreen() }
     CalendarFeed { id: calendarFeed; helper: helper }
     UsageFeed { id: usageFeed; helper: helper }

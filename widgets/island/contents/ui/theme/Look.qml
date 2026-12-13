@@ -51,8 +51,9 @@ QtObject {
     readonly property var tnum: ({ "tnum": 1 })    // tabular numbers for clocks and counters
 
     // ---- shape ----
-    readonly property real radiusIsland: 32
-    readonly property real radiusPeek: 26
+    property real radiusIsland: 32                         // Settings → Appearance → Corners
+    readonly property real radiusPeek: Math.min(26, radiusIsland)
+    property real radiusPill: 15                           // capped at half the pill's height (= fully round)
     readonly property real radiusCard: 12
     readonly property real radiusTile: 8
 

@@ -33,7 +33,7 @@ Item {
     property real pillHeight: 30
     readonly property real targetWidth: mode === "expanded" ? fullWidth : mode === "peek" ? peekWidth : pillWidth
     readonly property real targetHeight: mode === "expanded" ? fullHeight : mode === "peek" ? peekHeight : pillHeight
-    readonly property real targetRadius: mode === "expanded" ? Look.radiusIsland : mode === "peek" ? Look.radiusPeek : pillHeight / 2
+    readonly property real targetRadius: mode === "expanded" ? Look.radiusIsland : mode === "peek" ? Look.radiusPeek : Math.min(Look.radiusPill, pillHeight / 2)
     readonly property bool settled: Math.abs(body.width - targetWidth) < 1.5 && Math.abs(body.height - targetHeight) < 1.5
     readonly property bool reduceMotion: Kirigami.Units.longDuration < 2
     readonly property bool glass: glassStyle > 0 && wallpaper.length > 0

@@ -154,6 +154,13 @@ widgets/island/
 widgets/island-panel/              # background-free panel layout
 ```
 
+## Tabs, height and corners
+
+Settings → **Tabs**: untick a tab to hide it and use the arrows to reorder. Every tab has its own height: drag the
+handle at the bottom of the open island, and it stays that height (double-click the handle, or use the reset button
+in Settings → Tabs, to go back). Settings → Appearance → **Island corners** / **Pill corners** set the roundness;
+the blur behind the pill follows.
+
 ## Colours
 
 Settings → Appearance → **Colours**: pick a preset (Default light, Dark, CB Monitor day, CB Monitor night) or set
