@@ -77,9 +77,9 @@ Item {
         antialiasing: true
         // Veil: solid white, or a milky layer over the glass.
         color: !shape.glass ? Look.island
-             : shape.glassStyle === 1 ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(1, 1, 1, 0.16)
+             : shape.glassStyle === 1 ? Look.alpha(Look.island, Look.veil(0.30)) : Look.alpha(Look.island, Look.veil(0.16))
         border.width: 1
-        border.color: shape.glass ? Qt.rgba(0, 0, 0, 0.10) : Look.hairline
+        border.color: shape.glass ? Look.alpha(Look.text, 0.10) : Look.hairline
 
         // Isle: stiffness 155 / damping 18 → about 3.5 % overshoot, settled in ~0.55 s.
         Behavior on width {
@@ -113,7 +113,7 @@ Item {
             height: parent.height * 0.5
             radius: parent.radius
             gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.35) }
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.35 * Look.sheen) }
                 GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
             }
         }
@@ -125,7 +125,7 @@ Item {
             radius: Math.max(0, parent.radius - 1)
             color: "transparent"
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.85)
+            border.color: Qt.rgba(1, 1, 1, 0.85 * Look.sheen)
             opacity: 0.9
         }
 

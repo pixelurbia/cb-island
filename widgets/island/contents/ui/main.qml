@@ -88,6 +88,10 @@ PlasmoidItem {
     TimerState { id: timerState }
     TodoList { id: todoList }
     Binding { target: Look; property: "glass"; value: Plasmoid.configuration.glassStyle > 0 && root.wallpaper.length > 0 }
+    // User colours (empty = the default light look).
+    Binding { target: Look; property: "island"; value: Plasmoid.configuration.islandColor || "#ffffff" }
+    Binding { target: Look; property: "text"; value: Plasmoid.configuration.textColor || "#1c1c1e" }
+    Binding { target: Look; property: "dark"; value: Plasmoid.configuration.accentColor || "#1c1c1e" }
     Helper { id: helper; Component.onCompleted: root.syncScreen() }
     CalendarFeed { id: calendarFeed; helper: helper }
     UsageFeed { id: usageFeed; helper: helper }

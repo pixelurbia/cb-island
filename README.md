@@ -154,6 +154,12 @@ widgets/island/
 widgets/island-panel/              # background-free panel layout
 ```
 
+## Colours
+
+Settings → Appearance → **Colours**: pick a preset (Default light, Dark, CB Monitor day, CB Monitor night) or set
+your own **Background**, **Text** and **Accent**. Cards, lines, hints and the glass veil are worked out from those
+three, so any combination stays readable. Accent colours the play/start buttons and single-colour tabs.
+
 ## More than one monitor
 
 Pick the monitor in the widget's settings → General → **Show on monitor** (only shown with two or more screens),

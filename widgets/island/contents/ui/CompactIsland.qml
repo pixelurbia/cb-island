@@ -66,9 +66,9 @@ Item {
         radius: height / 2
         // Same veil as the island: solid white, or milky over the glass.
         color: !pill.glass ? Look.island
-             : pill.glassStyle === 1 ? Qt.rgba(1, 1, 1, 0.48) : Qt.rgba(1, 1, 1, 0.30)
+             : pill.glassStyle === 1 ? Look.alpha(Look.island, Look.veil(0.48)) : Look.alpha(Look.island, Look.veil(0.30))
         border.width: 1
-        border.color: pill.glass ? Qt.rgba(0, 0, 0, 0.10) : Look.hairline
+        border.color: pill.glass ? Look.alpha(Look.text, 0.10) : Look.hairline
         scale: area.pressed ? 0.97 : 1
         Behavior on scale { NumberAnimation { duration: Look.quick } }
 
@@ -79,7 +79,7 @@ Item {
             height: parent.height * 0.55
             radius: parent.radius
             gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.40) }
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.40 * Look.sheen) }
                 GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
             }
         }
@@ -90,7 +90,7 @@ Item {
             radius: Math.max(0, parent.radius - 1)
             color: "transparent"
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.85)
+            border.color: Qt.rgba(1, 1, 1, 0.85 * Look.sheen)
         }
 
         Row {

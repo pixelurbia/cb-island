@@ -102,6 +102,9 @@
   <entry name="glassStyle" type="Int">
    <default>1</default>
   </entry>
+  <entry name="islandColor" type="String"><default></default></entry>
+  <entry name="textColor" type="String"><default></default></entry>
+  <entry name="accentColor" type="String"><default></default></entry>
   <entry name="albumTint" type="Bool">
    <default>true</default>
   </entry>

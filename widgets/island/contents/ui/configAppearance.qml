@@ -3,11 +3,27 @@ import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCMUtils
+import org.kde.kquickcontrols as KQC
 
 KCMUtils.SimpleKCM {
+    id: page
     property alias cfg_glassStyle: glassStyle.currentIndex
     property alias cfg_albumTint: albumTint.checked
     property alias cfg_colorfulTabs: colorfulTabs.checked
+    property string cfg_islandColor
+    property string cfg_textColor
+    property string cfg_accentColor
+
+    // Presets: background, text, accent. "" = the built-in default.
+    readonly property var presets: [
+        { name: i18n("Default (light)"), c: ["", "", ""] },
+        { name: i18n("Dark"), c: ["#1c1c1e", "#f2f2f7", "#0a84ff"] },
+        { name: i18n("CB Monitor day"), c: ["#eef0ec", "#121314", "#121314"] },
+        { name: i18n("CB Monitor night"), c: ["#16181b", "#e6e8e4", "#e6e8e4"] }
+    ]
+    function applyPreset(i) {
+        cfg_islandColor = presets[i].c[0]; cfg_textColor = presets[i].c[1]; cfg_accentColor = presets[i].c[2]
+    }
 
     Kirigami.FormLayout {
         QQC2.ComboBox {
@@ -20,6 +36,40 @@ KCMUtils.SimpleKCM {
             wrapMode: Text.Wrap
             opacity: 0.7
             text: i18n("Glass shows your desktop wallpaper, blurred, behind the island. Plasma doesn't let widgets blur the windows underneath, so over a window you still see the frosted wallpaper.")
+        }
+        RowLayout {
+            Kirigami.FormData.label: i18n("Colours:")
+            spacing: Kirigami.Units.smallSpacing
+            Repeater {
+                model: page.presets
+                QQC2.Button {
+                    required property var modelData
+                    required property int index
+                    text: modelData.name
+                    onClicked: page.applyPreset(index)
+                }
+            }
+        }
+        KQC.ColorButton {
+            Kirigami.FormData.label: i18n("Background:")
+            color: page.cfg_islandColor || "#ffffff"
+            onAccepted: function (c) { page.cfg_islandColor = c.toString() }
+        }
+        KQC.ColorButton {
+            Kirigami.FormData.label: i18n("Text:")
+            color: page.cfg_textColor || "#1c1c1e"
+            onAccepted: function (c) { page.cfg_textColor = c.toString() }
+        }
+        KQC.ColorButton {
+            Kirigami.FormData.label: i18n("Accent:")
+            color: page.cfg_accentColor || "#1c1c1e"
+            onAccepted: function (c) { page.cfg_accentColor = c.toString() }
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("Accent colours the play and start buttons, and the tabs when they don't each have their own colour. Cards, lines and hints are worked out from the background and text.")
         }
         QQC2.CheckBox {
             id: albumTint

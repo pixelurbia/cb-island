@@ -5,26 +5,36 @@ import QtQuick
 // Every colour, size and timing used by the island comes from here.
 
 QtObject {
+    // ---- user colours (Settings → Appearance → Colours; set from main.qml) ----
+    // Three base colours; every surface, line and secondary text below is worked out from them.
+    property color island: "#ffffff"        // background of the pill and island
+    property color text: "#1c1c1e"          // main text and icons
+    property color dark: "#1c1c1e"          // accent: primary buttons (play, start), single-colour tabs
+    readonly property bool light: lum(island) > 0.5
+    function lum(c) { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b }
+    function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
+    // Glass veil strength: a dark background needs a stronger veil to read as dark over the wallpaper.
+    function veil(a) { return light ? a : Math.min(0.9, a * 2.6) }
+
     // ---- surfaces ----
-    readonly property color island: "#ffffff"
-    // Glass look on: cards, chips and fields become translucent frosted panes instead of grey.
+    // Glass look on: cards, chips and fields become translucent frosted panes instead of solid tints.
     // Set from main.qml.
     property bool glass: false
-    readonly property color surface1: glass ? Qt.rgba(1, 1, 1, 0.42) : "#f2f2f7"     // cards, rows, fields
-    readonly property color surface2: glass ? Qt.rgba(1, 1, 1, 0.62) : "#e5e5ea"     // tiles, pressed rows, open tab
-    readonly property color surface3: glass ? Qt.rgba(1, 1, 1, 0.75) : "#d1d1d6"     // dividers you can see
-    readonly property color paneEdge: glass ? Qt.rgba(1, 1, 1, 0.70) : "transparent"  // bright rim on glass panes
-    readonly property color hairline: Qt.rgba(0, 0, 0, 0.08)
-    readonly property color hover: Qt.rgba(0, 0, 0, 0.05)
-    readonly property color press: Qt.rgba(0, 0, 0, 0.09)
-    readonly property color track: Qt.rgba(0, 0, 0, 0.10)
+    readonly property color surface1: glass ? alpha(island, 0.42) : Qt.tint(island, alpha(text, 0.05))   // cards, rows, fields
+    readonly property color surface2: glass ? alpha(island, 0.62) : Qt.tint(island, alpha(text, 0.10))   // tiles, pressed rows, open tab
+    readonly property color surface3: glass ? alpha(island, 0.75) : Qt.tint(island, alpha(text, 0.18))   // dividers you can see
+    readonly property color paneEdge: glass ? Qt.rgba(1, 1, 1, light ? 0.70 : 0.14) : "transparent"     // bright rim on glass panes
+    readonly property real sheen: light ? 1 : 0.25                     // strength of white highlights on glass
+    readonly property color hairline: alpha(text, 0.08)
+    readonly property color hover: alpha(text, 0.05)
+    readonly property color press: alpha(text, 0.09)
+    readonly property color track: alpha(text, 0.10)
     readonly property color shadow: Qt.rgba(0, 0, 0, 0.22)
 
     // ---- text ----
-    readonly property color text: "#1c1c1e"
-    readonly property color text2: Qt.rgba(0.11, 0.11, 0.12, 0.56)   // secondary
-    readonly property color text3: Qt.rgba(0.11, 0.11, 0.12, 0.34)   // tertiary, hints
-    readonly property color inverse: "#ffffff"                        // text on a dark/accent fill
+    readonly property color text2: alpha(text, 0.56)   // secondary
+    readonly property color text3: alpha(text, 0.34)   // tertiary, hints
+    readonly property color inverse: lum(dark) > 0.6 ? "#1c1c1e" : "#ffffff"   // text on the accent fill
 
     // ---- accents (Apple light-mode values, as Isle uses the dark ones) ----
     readonly property color green: "#34c759"
@@ -35,7 +45,6 @@ QtObject {
     readonly property color pink: "#ff2d55"
     readonly property color purple: "#af52de"
     readonly property color teal: "#30b0c7"
-    readonly property color dark: "#1c1c1e"         // primary buttons (play, start)
 
     // ---- type ----
     readonly property string font: ""               // empty = the system sans font
