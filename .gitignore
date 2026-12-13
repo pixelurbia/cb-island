@@ -1,3 +1,4 @@
 __pycache__/
 *.pyc
 cb-island-report*.txt
+bridge/bin/
