@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# diagnose.sh: collect what's needed to troubleshoot CB Island placement on another distro.
+# diagnose.sh: collect what's needed to troubleshoot CB Island (placement, settings) on another distro.
 # Read-only: it changes nothing. Writes cb-island-report.txt in the current folder.
 # Check the file before sharing it: it includes your panel layout and recent Plasma log lines.
 #
@@ -42,6 +42,54 @@ for m in org/kde/plasma/plasma5support org/kde/ksvg org/kde/notificationmanager 
   echo "QML module ${m//\//.}: $found"
 done
 
+echo; echo "== island version and settings"
+inst="$HOME/.config/cb-monitor/island-installed"
+if [ -f "$inst" ]; then
+  icommit=$(sed -n 's/^commit=//p' "$inst"); itime=$(sed -n 's/^installed=//p' "$inst")
+  echo "installed commit: $icommit at $(date -d "@$itime" '+%F %T' 2>/dev/null)"
+else
+  icommit=""; itime=""
+  echo "installed commit: unknown (installed with an older install.sh)"
+fi
+here="$(cd "$(dirname "$0")" && git rev-parse --short HEAD 2>/dev/null)"
+[ -n "$here" ] && echo "this folder's commit: $here$([ -n "$icommit" ] && [ "${icommit%%+*}" != "$here" ] && echo '  <-- DIFFERENT from installed: run ./island/install.sh')"
+ppid=$(pgrep -xo plasmashell)
+if [ -n "$ppid" ]; then
+  pstart=$(date -d "$(ps -o lstart= -p "$ppid")" +%s 2>/dev/null)
+  echo "plasmashell started: $(date -d "@$pstart" '+%F %T' 2>/dev/null)"
+  if [ -n "$itime" ] && [ -n "$pstart" ] && [ "$pstart" -lt "$itime" ]; then
+    echo "  <-- STALE: Plasma started BEFORE the last install, so it still runs the old island and new settings can't be saved."
+    echo "      Fix: systemctl --user restart plasma-plasmashell   (or log out and back in)"
+  fi
+fi
+mx="$PLASMOIDS/$ISL/contents/config/main.xml"
+for k in islandColor textSize pillWidth tabOrder; do
+  grep -q "name=\"$k\"" "$mx" 2>/dev/null && echo "setting '$k' in installed widget: yes" || echo "setting '$k' in installed widget: NO (old copy installed)"
+done
+echo "island widgets and their saved look settings (only these keys are shown):"
+python3 -I - "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" <<'PY'
+import re, sys
+keys = {"islandColor","textColor","accentColor","islandRadius","pillRadius","pillWidth","pillHeight","textSize",
+        "pillTextSize","glassStyle","tabOrder","hiddenTabs","tabHeights","islandScreen"}
+try:
+    lines = open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines()
+except OSError as e:
+    print("  can't read appletsrc:", e); sys.exit()
+group, plugin, islands, cfg = None, {}, [], {}
+for ln in lines:
+    m = re.match(r"^\[(.*)\]$", ln)
+    if m: group = m.group(1); continue
+    if "=" not in ln or group is None: continue
+    k, v = ln.split("=", 1)
+    a = re.match(r"^Containments\]\[(\d+)\]\[Applets\]\[(\d+)$", group)
+    if a and k == "plugin" and v == "org.cbmonitor.island": islands.append(a.groups())
+    c = re.match(r"^Containments\]\[(\d+)\]\[Applets\]\[(\d+)\]\[Configuration\]\[General$", group)
+    if c and k in keys: cfg.setdefault(c.groups(), []).append(f"{k}={v}")
+print(f"  {len(islands)} island widget(s)" + ("  <-- more than one: settings changed on one won't show on the other" if len(islands) > 1 else ""))
+for cid, aid in islands:
+    print(f"  containment {cid} applet {aid}: " + (", ".join(cfg.get((cid, aid), [])) or "(all defaults)"))
+PY
+
 echo; echo "== CB Monitor state"
 for f in current dock island-pref glass-pref; do
   printf '%s: %s\n' "$f" "$(cat "$HOME/.config/cb-monitor/$f" 2>/dev/null || echo '(none)')"
@@ -61,7 +109,7 @@ echo "blurEnabled=$(kreadconfig6 --file kwinrc --group Plugins --key blurEnabled
 
 echo; echo "== plasmashell log lines about the island (this boot)"
 { journalctl --user -b -u plasma-plasmashell --no-pager 2>/dev/null; journalctl --user -b _COMM=plasmashell --no-pager 2>/dev/null; } \
-  | grep -iE "cbmonitor|cb island|island|islandpanel|frame\.py" \
+  | grep -iE "cbmonitor|cb island|island|islandpanel|frame\.py|config[A-Z][a-zA-Z]*\.qml|LivePreview" \
   | grep -v "Setting initial properties failed" | sort -u | tail -60
 } > "$OUT" 2>&1
 

@@ -3,6 +3,7 @@
 #
 # Usage (run from project root):
 #   ./install.sh              # install or update
+#   ./install.sh --no-restart # install or update, but don't reload Plasma
 #   ./install.sh --remove     # remove
 #   ./install.sh --help       # help
 
@@ -59,12 +60,27 @@ install_widget() {
 
   mkdir -p "$STATE_DIR"
   echo on > "$ISLAND_PREF"
+  # Record what was installed and when (diagnose.sh compares this with when Plasma started).
+  local rev; rev="$(git -C "$BASE" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  git -C "$BASE" diff --quiet HEAD 2>/dev/null || rev="$rev+local-changes"
+  printf 'commit=%s\ninstalled=%s\n' "$rev" "$(date +%s)" > "$STATE_DIR/island-installed"
+  say "Installed to $WIDGET_DST (commit $rev)"
 
-  say "Installed to $WIDGET_DST"
-  say "Test it in a window (doesn't touch your desktop):"
-  say "  plasmawindowed $WIDGET_ID"
-  say "If plasmashell was already showing an older copy, reload it once:"
-  say "  systemctl --user restart plasma-plasmashell"
+  # A running Plasma keeps the old island AND the old list of settings: new settings then can't be
+  # saved (Apply quietly skips them). So reload Plasma now, unless asked not to.
+  if [ "${NO_RESTART:-0}" = 1 ]; then
+    say "Not reloading Plasma. Run this before using the island or its settings:"
+    say "  systemctl --user restart plasma-plasmashell"
+  elif systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
+    say "Reloading Plasma so the new version and its settings are used..."
+    systemctl --user restart plasma-plasmashell.service || warn "couldn't reload: run 'systemctl --user restart plasma-plasmashell' or log out and in"
+  elif pgrep -x plasmashell >/dev/null 2>&1; then
+    say "Reloading Plasma so the new version and its settings are used..."
+    (kquitapp6 plasmashell >/dev/null 2>&1 || pkill -x plasmashell; sleep 2; setsid plasmashell >/dev/null 2>&1 < /dev/null &) \
+      || warn "couldn't reload: log out and back in"
+  else
+    say "Plasma isn't running; the new version loads next time you log in."
+  fi
 }
 
 remove_widget() {
@@ -83,6 +99,7 @@ remove_widget() {
 
 case "${1:-install}" in
   --remove|-r) remove_widget ;;
+  --no-restart) NO_RESTART=1 install_widget ;;
   --help|-h|help) sed -n '3,7p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) install_widget ;;
 esac

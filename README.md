@@ -212,6 +212,11 @@ version, session, screens, panels and any island errors from the log; check it, 
 when asking for help.
 
 
+- **Settings (colours, sizes, tabs) do nothing after an update:** Plasma is still running the old island,
+  which also can't save the new settings. `./island/install.sh` now reloads Plasma itself; if you installed another
+  way, run `systemctl --user restart plasma-plasmashell` (or log out and in). `diagnose.sh` flags this as
+  **STALE**, and also lists how many island widgets you have (with two, settings changed on one don't show on
+  the other).
 - **Nothing happens when I click the middle of the pill:** the island's panel is floating. Right-click
   the panel → *Enter Edit Mode* → turn *Floating* off (or `cb-theme island off && cb-theme island on`).
 - **Calendar shows "Couldn't load":** use *Test links* in Connections; the link must start with
