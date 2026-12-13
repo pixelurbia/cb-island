@@ -17,6 +17,8 @@ Item {
     signal clicked()
     signal filesDropped(var urls)
     readonly property bool dropHover: shelfDrop.containsDrag
+    readonly property bool hovered: pillHover.hovered
+    HoverHandler { id: pillHover }
     property bool expanded: false
     property var media: null
     property var notify: null

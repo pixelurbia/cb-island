@@ -30,7 +30,8 @@ PlasmaCore.Dialog {
     property double openedAt: 0
     onVisibleChanged: if (visible) {
         openedAt = Date.now()
-        if (!noFocus) Qt.callLater(function () { win.requestActivate() })   // keyboard for Ask / Reminders
+        // Keyboard for Ask / Reminders. Not when it opened by hovering: that would steal focus from your app.
+        if (!noFocus && !hoverOpened) Qt.callLater(function () { win.requestActivate() })
     }
     onActiveChanged: {
         if (!active && !noFocus && mode === "expanded" && Date.now() - openedAt > 600)
@@ -63,6 +64,12 @@ PlasmaCore.Dialog {
     signal peekDismissed()
     signal closeRequested()
     signal filesDropped(var urls)
+    signal interacted()                    // a click anywhere inside (keeps a hover-opened island open)
+
+    // ---- hover to open (Settings → General) ----
+    property bool dockOnly: false           // just the row of tabs (the "tab dock"); picking one opens it fully
+    property bool hoverOpened: false        // opened by hovering: don't take keyboard focus until clicked
+    readonly property bool pointerInside: insideHover.hovered
 
     // ---- tabs ----
     readonly property bool lyricsOn: lyrics !== null && Plasmoid.configuration.lyricsEnabled
@@ -130,6 +137,16 @@ PlasmaCore.Dialog {
         }
         Component.onCompleted: if (win.mode !== "hidden") content.frameMode = win.mode
         focus: true
+
+        HoverHandler { id: insideHover }
+        // Notices any click inside (and lets it through) so a hover-opened island stays open once used.
+        MouseArea {
+            anchors.fill: parent
+            z: 1000
+            acceptedButtons: Qt.AllButtons
+            hoverEnabled: false
+            onPressed: function (m) { win.interacted(); m.accepted = false }
+        }
 
         // Album colour, worked out on the main thread. (Kirigami.ImageColors crashed plasmashell when an
         // island was created while music played: its background job outlived the widget.)
@@ -203,7 +220,7 @@ PlasmaCore.Dialog {
             anchors.topMargin: 8
             mode: win.mode
             // Each tab's own height (drag the handle at the bottom; remembered in the settings).
-            fullHeight: win.dragHeight > 0 ? win.dragHeight : win.heightFor(win.page)
+            fullHeight: win.dockOnly ? 46 : win.dragHeight > 0 ? win.dragHeight : win.heightFor(win.page)
             instant: win.dragHeight > 0
             pillWidth: Math.max(40, Plasmoid.configuration.pillWidth)
             pillHeight: Math.max(20, Plasmoid.configuration.pillHeight)
@@ -408,6 +425,7 @@ PlasmaCore.Dialog {
                 // Page area, with Isle's sideways slide + fade on tab change.
                 Item {
                     id: pageArea
+                    visible: !win.dockOnly
                     anchors.top: header.bottom; anchors.topMargin: 8
                     anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                     anchors.leftMargin: 20; anchors.rightMargin: 20; anchors.bottomMargin: 18
@@ -420,7 +438,7 @@ PlasmaCore.Dialog {
                         id: pageLoader
                         width: pageArea.width
                         height: pageArea.height
-                        active: win.mode === "expanded"
+                        active: win.mode === "expanded" && !win.dockOnly
                         sourceComponent: {
                             switch (win.page) {
                             case "media": return win.media !== null ? mediaPage : unavailable
@@ -459,6 +477,7 @@ PlasmaCore.Dialog {
                 // Drag handle: makes this tab taller or shorter (saved per tab when you let go).
                 Item {
                     id: grip
+                    visible: !win.dockOnly
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 2

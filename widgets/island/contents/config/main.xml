@@ -96,6 +96,9 @@
   <entry name="assistantFolder" type="String">
    <default></default>
   </entry>
+  <entry name="hoverOpen" type="Int"><default>0</default></entry>
+  <entry name="hoverOpenDelay" type="Int"><default>250</default></entry>
+  <entry name="hoverCloseDelay" type="Int"><default>400</default></entry>
   <entry name="searchShortcutSet" type="Bool"><default>false</default></entry>
   <entry name="shelfItems" type="String"><default></default></entry>
   <entry name="tabOrder" type="String"><default></default></entry>

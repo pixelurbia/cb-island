@@ -31,6 +31,9 @@ KCMUtils.SimpleKCM {
     property alias cfg_islandOnlyNotifications: islandOnly.checked
     property alias cfg_peekDurationMs: peekDurationMs.value
     property alias cfg_defaultPage: defaultPage.currentIndex
+    property alias cfg_hoverOpen: hoverOpen.currentIndex
+    property alias cfg_hoverOpenDelay: hoverOpenDelay.value
+    property alias cfg_hoverCloseDelay: hoverCloseDelay.value
     property alias cfg_rememberPage: rememberPage.checked
     property alias cfg_lyricsEnabled: lyricsEnabled.checked
     property alias cfg_movePlasmaPopups: movePlasmaPopups.checked
@@ -90,6 +93,37 @@ KCMUtils.SimpleKCM {
             Kirigami.FormData.label: i18n("Peek duration (ms)")
         }
 
+        QQC2.ComboBox {
+            id: hoverOpen
+            Kirigami.FormData.label: i18n("Pointing at the pill:")
+            model: [i18n("Does nothing (click to open)"), i18n("Opens the island"), i18n("Shows the tab dock")]
+        }
+        QQC2.Label {
+            visible: hoverOpen.currentIndex > 0
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: hoverOpen.currentIndex === 2
+                ? i18n("The pill grows into a row of tabs; pick one to open it. It closes when the pointer leaves, unless you click inside.")
+                : i18n("It closes again when the pointer leaves, unless you click inside it (then it stays open like a normal click).")
+        }
+        QQC2.SpinBox {
+            id: hoverOpenDelay
+            visible: hoverOpen.currentIndex > 0
+            Kirigami.FormData.label: i18n("Open after:")
+            from: 0; to: 2000; stepSize: 50
+            textFromValue: function (v) { return v + " ms" }
+            valueFromText: function (t) { return parseInt(t) || 250 }
+        }
+        QQC2.SpinBox {
+            id: hoverCloseDelay
+            visible: hoverOpen.currentIndex > 0
+            Kirigami.FormData.label: i18n("Close after leaving:")
+            from: 100; to: 3000; stepSize: 50
+            textFromValue: function (v) { return v + " ms" }
+            valueFromText: function (t) { return parseInt(t) || 400 }
+        }
+        Item { Kirigami.FormData.isSection: true }
         QQC2.ComboBox {
             id: defaultPage
             model: [i18n("Media"), i18n("Calendar"), i18n("Timer"), i18n("Notifications")]

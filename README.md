@@ -40,6 +40,10 @@ cd cb-island
 
 ## Using it
 
+- **Hover to open (optional):** Settings → General → *Pointing at the pill* can **open the island** or
+  **show the tab dock** (the pill grows into a row of tabs; pick one to open it) when you rest the pointer on
+  the pill. It closes again when the pointer leaves, unless you click inside. Off by default; the open and
+  close delays are adjustable (250 ms / 400 ms).
 - **Click** the pill to open the island; click it again, press **Esc**, or click elsewhere to close.
 - **Scroll** anywhere on the island to move between tabs (one tab per notch). **←/→**,
   **Ctrl+Tab** and **Ctrl+1…9** work too.

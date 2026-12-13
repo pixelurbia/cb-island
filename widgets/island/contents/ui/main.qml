@@ -55,7 +55,44 @@ PlasmoidItem {
         }
     }
 
+    // ---- Hover to open (Settings → General → "When you point at the pill"; off by default) ----
+    readonly property string hoverMode: ["off", "open", "dock"][Plasmoid.configuration.hoverOpen] || "off"
+    property bool pillHovered: false
+    property bool hoverOpened: false        // opened by hovering: closes when the pointer leaves, until clicked
+    property bool dockMode: false           // showing only the tab row
+    Timer {
+        id: hoverOpenTimer
+        interval: Math.max(0, Plasmoid.configuration.hoverOpenDelay)
+        onTriggered: {
+            if (!root.pillHovered || root.islandState === "expanded" || root.hoverMode === "off") return
+            peekQueue.clear()
+            if (!Plasmoid.configuration.rememberPage) root.page = root.defaultPageId
+            root.dockMode = root.hoverMode === "dock"
+            root.hoverOpened = true
+            root.islandState = "expanded"
+        }
+    }
+    Timer {
+        id: hoverCloseTimer
+        interval: Math.max(100, Plasmoid.configuration.hoverCloseDelay)
+        onTriggered: if (root.hoverOpened && root.islandState === "expanded"
+                         && !root.pillHovered && !islandWindow.pointerInside) root.islandState = "collapsed"
+    }
+    onPillHoveredChanged: {
+        if (hoverMode === "off") return
+        if (pillHovered) {
+            hoverCloseTimer.stop()
+            if (islandState !== "expanded") hoverOpenTimer.restart()
+        } else {
+            hoverOpenTimer.stop()
+            if (hoverOpened) hoverCloseTimer.restart()
+        }
+    }
+    function pin() { hoverOpened = false; hoverCloseTimer.stop() }   // you used it: stays open like a click-open
+
     function toggle() {
+        // Clicking the pill while it's open from a hover keeps it open (and shows the full island).
+        if (islandState === "expanded" && (hoverOpened || dockMode)) { dockMode = false; pin(); return }
         if (islandState === "expanded") {
             islandState = "collapsed"
         } else {
@@ -335,7 +372,7 @@ PlasmoidItem {
     property string prevState: "collapsed"
     onIslandStateChanged: {
         if (prevState === "peek" && islandState !== "peek") peekHide.start()
-        if (prevState === "expanded" && islandState !== "expanded") expandHide.start()
+        if (prevState === "expanded" && islandState !== "expanded") { expandHide.start(); hoverOpened = false; dockMode = false }
         prevState = islandState
     }
 
@@ -344,6 +381,7 @@ PlasmoidItem {
         id: pill
         expanded: root.islandState === "expanded"
         onClicked: root.toggle()
+        onHoveredChanged: root.pillHovered = hovered
         onFilesDropped: function (urls) { root.addToShelf(urls) }
         media: root.media
         notify: root.notify
@@ -392,7 +430,11 @@ PlasmoidItem {
         mode: root.islandState === "expanded" ? "expanded" : "hidden"
         visible: root.islandState === "expanded" || expandHide.running
 
-        onPageRequested: function(id) { root.page = id }
+        onPageRequested: function(id) { root.page = id; root.dockMode = false }
+        onInteracted: root.pin()
+        onPointerInsideChanged: if (root.hoverOpened) { if (pointerInside) hoverCloseTimer.stop(); else hoverCloseTimer.restart() }
+        dockOnly: root.dockMode
+        hoverOpened: root.hoverOpened
         onFilesDropped: function (urls) { root.addToShelf(urls) }
         onCloseRequested: root.islandState = "collapsed"
 
