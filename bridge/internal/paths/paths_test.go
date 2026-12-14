@@ -127,3 +127,21 @@ func TestCannotLocateNamesTheOverrides(t *testing.T) {
 		t.Fatalf("state: %v", err)
 	}
 }
+
+func TestResolveRuntime(t *testing.T) {
+	for _, c := range []struct{ rt, want string }{
+		{"/run/user/1000", "/run/user/1000"},
+		{"/run/user/1000/", "/run/user/1000"},
+		{"", ""},
+		{"relative", ""},
+	} {
+		env := map[string]string{"HOME": "/home/u", "XDG_RUNTIME_DIR": c.rt}
+		got, err := paths.Resolve(func(k string) string { return env[k] })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Runtime != c.want {
+			t.Errorf("XDG_RUNTIME_DIR=%q: Runtime = %q; want %q", c.rt, got.Runtime, c.want)
+		}
+	}
+}

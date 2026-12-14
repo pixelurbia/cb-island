@@ -16,7 +16,11 @@ func resolve(env func(string) string) (Dirs, error) {
 	if err != nil {
 		return Dirs{}, err
 	}
-	return Dirs{Config: config, State: state}, nil
+	runtime := ""
+	if rt := env("XDG_RUNTIME_DIR"); filepath.IsAbs(rt) {
+		runtime = filepath.Clean(rt)
+	}
+	return Dirs{Config: config, State: state, Runtime: runtime}, nil
 }
 
 func dir(env func(string) string, override, xdgName, fallback string) (string, error) {

@@ -114,6 +114,9 @@ type Local struct {
 
 	r renderer // keys and rendered objects of the read API, dropped with cached
 
+	vmu   sync.Mutex // guards vault: what was last sealed into cache.sealed
+	vault vaultMark
+
 	smu    sync.RWMutex // guards served; held for reading while a read uses it
 	served *served      // Serve's cache handle, nil outside Serve
 
@@ -461,12 +464,12 @@ func (l *Local) Logout(ctx context.Context, req LogoutRequest) (LogoutResult, er
 		return LogoutResult{}, storeError(werr, l.keyFile())
 	}
 	unlockSync, held := l.logoutSyncLock()
-	err = cache.Remove(cache.Path(l.o.Dirs.State))
+	err = cache.RemoveAll(l.o.Dirs.Runtime, l.o.Dirs.State)
 	unlockSync()
 	busy := err != nil && held && cache.IsBusy(err)
 	if err != nil && !busy {
 		return LogoutResult{}, blocked("the secrets are gone but the event cache could not be removed",
-			"remove pcb.db (and its -wal and -shm files) from "+l.o.Dirs.State+", then run pcb logout again")
+			"remove cache.sealed and pcb.db (with its -wal and -shm files) from "+l.o.Dirs.State+", then run pcb logout again")
 	}
 	// Where a file open elsewhere cannot be removed (Windows), a sync of
 	// another process holding the cache is what the result reports: it

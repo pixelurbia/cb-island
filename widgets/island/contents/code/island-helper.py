@@ -632,9 +632,14 @@ def calendar(urls):
     result = {"events": events, "errors": errors, "fetched": now.isoformat(), "cached": False,
               "proton": proton, "calendars": calendars}
     if events or not errors:
+        # Proton events are never written here: the bridge keeps them sealed with the keyring key and
+        # serves them from that copy when offline. Only share-link (ICS) events are cached in plain text.
         try:
-            with open(cache_file, "w", encoding="utf-8") as fh:
-                json.dump(result, fh)
+            keep = dict(result, events=[e for e in events if not e.get("proton")], calendars=[])
+            fd = os.open(cache_file + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(keep, fh)
+            os.replace(cache_file + ".tmp", cache_file)
         except OSError:
             pass
     elif os.path.isfile(cache_file):  # offline: last good copy

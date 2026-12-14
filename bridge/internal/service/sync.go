@@ -191,11 +191,17 @@ func (l *Local) syncPassOn(ctx context.Context, req SyncRequest, db *cache.Cache
 		db := db
 		switch {
 		case db == nil:
-			var err error
-			if db, err = cache.Open(cache.Path(l.o.Dirs.State), acc.ID); err != nil {
+			path, err := cache.Prepare(ctx, l.o.Dirs.Runtime, l.o.Dirs.State, l.o.Sealer, acc.ID)
+			if err != nil {
+				return l.vaultError(err)
+			}
+			if db, err = cache.Open(path, acc.ID); err != nil {
 				return cacheError(err)
 			}
-			defer func() { _ = db.Close() }()
+			defer func() {
+				l.persistCache(ctx, db, acc.ID)
+				_ = db.Close()
+			}()
 		case acc.ID != account:
 			return switchedAccount()
 		}
@@ -303,7 +309,11 @@ func (l *Local) openCache() (*cache.Cache, error) {
 	if st.AccountID == "" {
 		return nil, nil
 	}
-	db, err := cache.OpenReadOnly(cache.Path(l.o.Dirs.State), st.AccountID)
+	path, err := cache.Prepare(context.Background(), l.o.Dirs.Runtime, l.o.Dirs.State, l.o.Sealer, st.AccountID)
+	if err != nil {
+		return nil, l.vaultError(err)
+	}
+	db, err := cache.OpenReadOnly(path, st.AccountID)
 	if errors.Is(err, cache.ErrNoCache) {
 		return nil, nil
 	}

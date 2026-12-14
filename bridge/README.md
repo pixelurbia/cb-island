@@ -7,7 +7,9 @@ The part of CB Island that talks to **Proton Calendar**. Proton has no public ca
 ## What it keeps, and where
 
 - **Your session**, not your password: after you sign in once, it keeps Proton's session tokens and your key passphrase, encrypted (AES-GCM) with a key held in your desktop keyring, in files only you can read (`~/.local/state/pcb`).
-- **A cache of your calendars**, encrypted the same way.
+- **A cache of your calendars**, encrypted with the same keyring key. The only copy on disk is `cache.sealed`, resealed after each sync that changes something. The bridge works on a copy in your runtime folder (`$XDG_RUNTIME_DIR/pcb`), which lives in memory and is wiped when you log out. Without a runtime folder (not a Linux desktop session), the cache stays in `pcb.db` in the state folder, where titles and notes stay under Proton's own encryption but times and calendar names are readable.
+- **App passwords** for CalDAV clients (the island has its own, `cb-island`): a salted hash to check them, and a copy encrypted with the session key so `pcb client show` can print one again.
+- Signing out (`pcb logout`) cancels the session at Proton and deletes the stored session and every copy of the cache.
 - **Nothing is sent anywhere but Proton.** No crash reports, no update checks, no analytics.
 - It listens on `127.0.0.1:1080` only, and every request needs an app password it generates.
 

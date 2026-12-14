@@ -188,7 +188,11 @@ func (l *Local) serveOn(ctx context.Context, o ServeOptions, interval time.Durat
 		l.gmu.Unlock()
 		close(ph.done)
 	}()
-	db, err := cache.Open(cache.Path(l.o.Dirs.State), acc.ID)
+	path, err := cache.Prepare(ctx, l.o.Dirs.Runtime, l.o.Dirs.State, l.o.Sealer, acc.ID)
+	if err != nil {
+		return l.fail(l.vaultError(err))
+	}
+	db, err := cache.Open(path, acc.ID)
 	if err != nil {
 		return l.fail(cacheError(err))
 	}
@@ -212,6 +216,7 @@ func (l *Local) serveOn(ctx context.Context, o ServeOptions, interval time.Durat
 		l.served = nil
 		l.smu.Unlock()
 		l.unlisted.CompareAndSwap(db, nil)
+		l.persistCache(context.WithoutCancel(ctx), db, acc.ID)
 		_ = db.Close()
 	}()
 	defer l.startAnswers(pctx)() // its end comes first: it uses the handle
@@ -236,6 +241,7 @@ func (l *Local) serveOn(ctx context.Context, o ServeOptions, interval time.Durat
 			o.OnPassStart()
 		}
 		res, err := l.syncPassOn(ctx, req, db, acc.ID, v.noteProgress)
+		l.persistIfChanged(ctx, db, acc.ID)
 		if err == nil || exitcode.From(err) == exitcode.Partial {
 			l.refreshInvites(ctx, v)
 			l.unlisted.CompareAndSwap(db, nil) // the calendars are listed: an unknown one is missing now

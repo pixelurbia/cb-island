@@ -185,6 +185,7 @@ func (a *hubAccount) retire(before func() error) (gone bool, err error) {
 	}
 	a.removed = true
 	_ = a.local.Close()
+	_ = cache.RemoveAll(a.local.o.Dirs.Runtime, a.dir) // the working copy is outside a.dir
 	return true, os.RemoveAll(a.dir)
 }
 

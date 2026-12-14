@@ -15,6 +15,10 @@ const (
 type Dirs struct {
 	Config string // settings
 	State  string // state, caches and logs
+	// Runtime is the per-user runtime directory ($XDG_RUNTIME_DIR: in
+	// memory, private, removed at logout), "" when there is none. The event
+	// cache works there and is kept sealed in State (cache.Prepare).
+	Runtime string
 }
 
 // Socket is the control socket of pcb serve, in the state directory. On

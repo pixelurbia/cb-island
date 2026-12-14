@@ -135,8 +135,9 @@ panel must be **non-floating**: a floating panel only takes clicks where its bac
   settings in your home folder and only sent to the calendar's own host. The last copy is cached in
   `~/.cache/cb-island/`.
 - **Proton Calendar** goes through the bridge on `127.0.0.1`; see [its README](bridge/README.md) for what it
-  keeps. The island talks to it with its own app password (`pcb client show cb-island`), which it asks the
-  bridge for each time and never stores.
+  keeps: your session and the event cache are encrypted with a key held in your desktop keyring. The island
+  talks to it with its own app password (`pcb client show cb-island`), which it asks the bridge for each
+  time and never stores, and it never writes Proton events to its own cache (only share-link events).
 - **AI usage** is read from the tools' own log files on your computer (`~/.claude/projects`,
   OpenCode's database, read-only). Local servers are only asked which model is loaded, and only at local
   addresses. Nothing is sent anywhere.
