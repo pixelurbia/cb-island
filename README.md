@@ -65,7 +65,7 @@ notifications) on the left; animated music bars (or a moon for Do Not Disturb) o
 | **Notifications** | Your recent notifications as cards, with Clear All and a Do Not Disturb switch. |
 | **Focus** | A Pomodoro-style timer: work and break lengths, quick 1/5/10/15-minute timers. Alerts when a phase ends. |
 | **Reminders** | A checklist. Type `14:30 Call the bank` to get an alert at that time; anything else becomes a to-do. |
-| **Calendar** | A compact month on the left (dots on days with events); the selected day's events on the right, in their calendar's colour, with a **Join** button for video meetings. **+** adds an event to a Proton calendar (with the bridge). Alerts a few minutes before events. |
+| **Calendar** | A compact month on the left (dots on days with events); the selected day's events on the right, in their calendar's colour, with a **Join** button for video meetings. The globe button opens the full calendar in your browser (Proton Calendar, or the site of your first calendar link; Settings → Connections → Open in browser to set your own). **+** adds an event to a Proton calendar (with the bridge). Alerts a few minutes before events. |
 | **System** | CPU (with a mini graph), memory, GPU and network. |
 | **Ask** | Prompt Claude Code, another command-line AI, or a local model, and read the answer in the island. Enter sends, Shift+Enter adds a line. With Claude Code the chat is a real session: **Terminal** or **Claude app** continues it there (`claude --resume`). Drag the handle at the bottom to make the tab taller. The terminal button opens a shell (new Konsole tab) in the Ask working folder. |
 | **AI Usage** | Claude Code tokens in the current 5-hour window and the last 7 days, OpenCode replies, and which model your local LM Studio / Ollama server has loaded. |
@@ -88,6 +88,8 @@ moving Plasma's popups to the top centre.
 
 | Setting | Default | |
 |---|---|---|
+| Theme | Your own colours | **Pearl Frost** (light), **Dusk Prism** (dark), or Pearl Frost by day and Dusk Prism by night |
+| Pill position | Top centre | Top left, centre or right, plus a distance from the edge. The island and its alerts open under the pill; with "Show Plasma notification popups at the top" on, Plasma's popups go to the same side |
 | Island look | Frosted glass | Solid white, frosted glass or clear glass |
 | Album tint | on | Tints the island with the album art's colour while music plays |
 | Colourful tabs | on | Each tab gets its own accent colour |
@@ -176,10 +178,16 @@ widgets/island-panel/              # background-free panel layout
 
 ## Controls tab
 
-Quick switches for **Wi-Fi**, **Bluetooth**, **Airplane mode**, **Microphone** (lit = muted), **Night Light**
-(pause/resume) and **Dark mode** (swaps to your other colour scheme), then a **brightness** slider per monitor
+Quick switches for **Wi-Fi**, **Bluetooth**, **Microphone** (lit = muted), **Minimize all** (minimizes every window on
+this desktop; press again to bring the same ones back), **Desktop icons** (hide or show them; your ~/Desktop folder is
+untouched, and while the CB Monitor theme is on it uses `cb-theme icons hide|show`) and **Dark mode** (swaps to your
+other colour scheme), then a **brightness** slider per monitor
 (laptop screens and monitors with DDC/CI), the **output device** and its volume, and a **volume slider per app**
-(click an app's icon to mute it). It uses Plasma's own network, Bluetooth, brightness and sound parts; anything your
+(click an app's icon to mute it). Below that, a 10-band **equalizer** (31 Hz – 16 kHz, ±12 dB) with Flat / Bass / Vocal /
+Treble / Loudness presets: drag a band, scroll on it, or double-click to reset it. **Turn on** adds a PipeWire
+filter-chain "smart filter" (`~/.config/pipewire/filter-chain.conf.d/cb-island-eq.conf`, run by PipeWire's own
+`filter-chain` service) that WirePlumber places in front of whatever output you use; **Off** makes it flat and keeps
+your curve; the bin button removes it again. It uses Plasma's own network, Bluetooth, brightness and sound parts; anything your
 PC doesn't have is left out.
 
 ## Search (Meta+Space)
@@ -210,6 +218,20 @@ in Settings → Tabs, to go back). Settings → Appearance → **Island corners*
 the blur behind the pill follows. **Pill width** and **Pill height** set the pill's size (it still widens for a
 playing track or timer; the top panel grows to fit a taller pill), and **Island text size** / **Pill text size**
 scale the text (70–160%).
+
+## Themes
+
+Settings → Appearance → **Theme**:
+
+- **Pearl Frost** (light): pearl-white island, ink text, a rose → ice-blue glow around the edge.
+- **Dusk Prism** (dark): deep blue-grey island, a glacial-teal → iris-violet glow.
+- **Pearl Frost by day, Dusk Prism by night**: follows your system colours, so it switches with CB Monitor's
+  day/night theme (and `cb-theme auto`).
+
+Both use single-colour tabs and accents, frosted cards and a hairline under the tabs. The colour lives at the
+perimeter (on the island and on the pill): a thin rim and a soft glow whose two colours slowly drift across and back, and gently breathe. It stops
+animating when the island is closed, and stays still if animations are turned off in System Settings. The colour
+settings below are kept and used again when you go back to **Your own colours**.
 
 ## Colours
 
@@ -246,3 +268,53 @@ when asking for help.
 - **LM Studio "needs API token":** create one in LM Studio → Developer → API tokens and paste it in
   Connections.
 - **Errors:** `journalctl --user -f | grep -i island` while reproducing.
+
+## Change log
+
+Newest first. Times are local (Pacific).
+
+**2026-12-14**
+- 09:56 — Themes: the drifting colour edge now also goes around the pill.
+- 09:41 — Calendar: globe button opens the full calendar in the browser (Proton Calendar, or the site of your first
+  calendar link; set your own in Settings → Connections → Open in browser).
+- 09:31 — Controls: 10-band **equalizer** (31 Hz – 16 kHz, ±12 dB) with presets, on/off and remove; a PipeWire
+  filter-chain smart filter in front of whatever output you use.
+- 09:28 — Appearance: **pill position** (top left / centre / right, plus a distance from the edge). The island and its
+  alerts follow the pill; Plasma's notification popups move to the same side.
+- 09:28 — Calendar: a little more space above and below each day; the Calendar tab opens slightly taller by default.
+- 09:15 — Themes: faster edge animation (about 9 s each way), smooth anti-aliased corners.
+- 09:05 — Two new themes, **Pearl Frost** (light) and **Dusk Prism** (dark), plus "Pearl Frost by day, Dusk Prism by
+  night": single-colour tabs, frosted cards, a hairline under the tabs, and an animated colour glow around the edge.
+
+**2026-12-13**
+- 21:19 — Controls: **Minimize all** (press again to bring the same windows back) and **Desktop icons** (hide/show;
+  uses `cb-theme icons` while the CB Monitor theme is on) replace Airplane mode and Night Light.
+- 17:31 — Proton bridge: the event cache is kept encrypted at rest with the key in your keyring.
+- 16:26 — Calendar: Proton Calendar through the bridge, Add event form and quick-add pill ("14:30 Dentist"),
+  sign-in prompt; settings cog in the island's header.
+- 15:19 — Added the Proton calendar bridge (`pcb`, in `bridge/`).
+- 13:22 — Hover to open (optional): open the island or a tab dock by pointing at the pill.
+- 12:45 — CB Island became its own project: standalone README, `panel.sh` / `cb-island-panel`, screenshots, licence.
+- 12:14 — `install.sh` reloads Plasma and records the installed version; `diagnose.sh` reports more.
+- 12:04 — Live preview on the Appearance and Tabs settings pages.
+- 11:41 — Search tab (KRunner results, calculator, keyboard navigation), opened with Meta+Space.
+- 11:36 — Clipboard and Shelf tabs; pill width/height; island and pill text size.
+- 11:31 — Controls tab: toggles, brightness per monitor, output device, per-app volume.
+- 11:26 — Reorder/hide tabs, per-tab height with a drag handle, corner radius settings.
+- 11:12 — Your own colours (background, text, accent) with presets.
+- 11:07 — Choose the monitor; fixed a Plasma crash when the island was created while music played.
+- 11:01 — `diagnose.sh` for troubleshooting.
+
+**2026-12-10**
+- 16:01 — Ask: choose the Claude model; follow-up fix.
+- 12:44 — Ask: shell button opens a Konsole tab in its working folder.
+- 12:40 — Ask can edit files or act (opt-in) in a chosen folder.
+- 07:33 — Ask tab: real Claude Code sessions, continue in a terminal or the Claude app.
+
+**2026-12-09**
+- 17:22 — More see-through glass veil on the island and pill.
+- 17:16 — The pill uses Plasma's own blur, shaped to the pill.
+- 17:02 — System tab: RAM and swap on separate rows.
+- 16:55 — Live blur behind the island via a small KWin plugin.
+- 16:52 — Play/pause button on the pill.
+- 16:47 — First version of CB Island.

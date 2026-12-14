@@ -9,6 +9,7 @@ KCMUtils.SimpleKCM {
     id: page
     property alias cfg_protonCalendar: proton.checked
     property alias cfg_calendarUrls: urls.text
+    property alias cfg_calendarWebUrl: webUrl.text
     property alias cfg_eventAlertMinutes: alertMinutes.value
     property alias cfg_usageClaude: usageClaude.checked
     property alias cfg_usageOpenCode: usageOpenCode.checked
@@ -155,6 +156,18 @@ KCMUtils.SimpleKCM {
                 }
             }
             QQC2.Label { text: page.calStatus; wrapMode: Text.Wrap; Layout.maximumWidth: Kirigami.Units.gridUnit * 16 }
+        }
+        QQC2.TextField {
+            id: webUrl
+            Kirigami.FormData.label: i18n("Open in browser:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 24
+            placeholderText: i18n("Automatic (Proton, Google, Outlook, iCloud, Fastmail, Zoho, Nextcloud)")
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("The web address the Calendar tab's browser button opens. Leave it empty to use Proton Calendar (with the bridge) or the site your first calendar link comes from.")
         }
         QQC2.SpinBox {
             id: alertMinutes

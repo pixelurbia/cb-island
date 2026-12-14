@@ -363,7 +363,7 @@ PlasmaCore.Dialog {
                         anchors.verticalCenter: parent.verticalCenter
                         model: win.tabs
                         current: win.page
-                        colorful: Plasmoid.configuration.colorfulTabs
+                        colorful: Plasmoid.configuration.colorfulTabs && !Look.mono
                         onPicked: function(id) { win.pageRequested(id) }
                     }
 
@@ -430,11 +430,20 @@ PlasmaCore.Dialog {
                     }
                 }
 
+                // Themes draw a hairline under the header, edge to edge.
+                Rectangle {
+                    visible: Look.mono && !win.dockOnly
+                    anchors.left: parent.left; anchors.right: parent.right
+                    anchors.top: header.bottom; anchors.topMargin: 5
+                    height: 1
+                    color: Look.alpha(Look.text, Look.light ? 0.08 : 0.10)
+                }
+
                 // Page area, with Isle's sideways slide + fade on tab change.
                 Item {
                     id: pageArea
                     visible: !win.dockOnly
-                    anchors.top: header.bottom; anchors.topMargin: 8
+                    anchors.top: header.bottom; anchors.topMargin: Look.mono ? 14 : 8
                     anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                     anchors.leftMargin: 20; anchors.rightMargin: 20; anchors.bottomMargin: 18
                     clip: true

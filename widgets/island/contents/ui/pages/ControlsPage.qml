@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import "../theme"
 
-// ControlsPage: quick toggles (Wi-Fi, Bluetooth, airplane mode, microphone, night light, dark mode),
-// brightness per monitor, output device and volume, and volume per app.
+// ControlsPage: quick toggles (Wi-Fi, Bluetooth, microphone, minimize all, desktop icons, dark mode),
+// brightness per monitor, output device and volume, volume per app, and an equalizer.
 // Each control loads on its own: one this PC (or distro) doesn't have just isn't shown.
 Flickable {
     id: page
@@ -23,8 +23,8 @@ Flickable {
             columns: 3
             rowSpacing: 8; columnSpacing: 8
             Repeater {
-                model: ["WifiTile.qml", "BluetoothTile.qml", "AirplaneTile.qml",
-                        "MicTile.qml", "NightLightTile.qml", "DarkModeTile.qml"]
+                model: ["WifiTile.qml", "BluetoothTile.qml",
+                        "MicTile.qml", "MinimizeTile.qml", "DesktopIconsTile.qml", "DarkModeTile.qml"]
                 delegate: Loader {
                     required property string modelData
                     source: "controls/" + modelData
@@ -36,7 +36,8 @@ Flickable {
         }
 
         Repeater {
-            model: [{ file: "BrightnessSection.qml", title: "Brightness" }, { file: "AudioSection.qml", title: "Sound" }]
+            model: [{ file: "BrightnessSection.qml", title: "Brightness" }, { file: "AudioSection.qml", title: "Sound" },
+                    { file: "EqualizerSection.qml", title: "Equalizer" }]
             delegate: ColumnLayout {
                 id: section
                 required property var modelData

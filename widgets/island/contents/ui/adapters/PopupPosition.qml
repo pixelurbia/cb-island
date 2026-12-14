@@ -13,13 +13,16 @@ Item {
     }
 
     readonly property bool wanted: Plasmoid.configuration.movePlasmaPopups
+    // Plasma's own notification popups go to the top corner (or middle) where the pill is.
+    readonly property int target: [NotificationManager.Settings.TopLeft, NotificationManager.Settings.TopCenter,
+                                   NotificationManager.Settings.TopRight][Math.max(0, Math.min(2, Plasmoid.configuration.pillAlign))]
 
     function apply() {
-        if (wanted && s.popupPosition !== NotificationManager.Settings.TopCenter) {
+        if (wanted && s.popupPosition !== target) {
             if (Plasmoid.configuration.savedPopupPosition < 0) {
                 Plasmoid.configuration.savedPopupPosition = s.popupPosition
             }
-            s.popupPosition = NotificationManager.Settings.TopCenter
+            s.popupPosition = target
             s.save()
         } else if (!wanted && Plasmoid.configuration.savedPopupPosition >= 0) {
             s.popupPosition = Plasmoid.configuration.savedPopupPosition
@@ -30,4 +33,5 @@ Item {
 
     Component.onCompleted: apply()
     onWantedChanged: apply()
+    onTargetChanged: apply()
 }

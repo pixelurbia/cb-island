@@ -28,6 +28,9 @@ Row {
                 radius: height / 2
                 color: tab.open ? (tabs.colorful ? Qt.rgba(tab.accent.r, tab.accent.g, tab.accent.b, 0.16) : Look.surface2)
                                 : (area.containsMouse ? Look.hover : "transparent")
+                // Themes outline the open tab (a frosted pill).
+                border.width: tab.open && Look.mono ? 1 : 0
+                border.color: Look.alpha(Look.text, Look.light ? 0.07 : 0.16)
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
             Row {

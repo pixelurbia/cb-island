@@ -14,10 +14,25 @@ ContainmentItem {
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
 
+    // The island widget's settings (Settings → Appearance): which side the pill sits on, and its gap from that edge.
+    function islandSetting(key, fallback) {
+        var a = root.Plasmoid.applets
+        for (var i = 0; i < a.length; i++)
+            if (a[i] && a[i].pluginName === "org.cbmonitor.island" && a[i].configuration
+                    && a[i].configuration[key] !== undefined)
+                return a[i].configuration[key]
+        return fallback
+    }
+    readonly property int pillAlign: islandSetting("pillAlign", 1)
+    readonly property int edgeGap: vertical ? 0 : Math.max(0, Math.min(2000, islandSetting("pillEdgeGap", 0)))
+    // Plasma ignores offsets on a "fit content" panel, so the gap is transparent, click-through padding here.
+    readonly property int gapLeft: pillAlign === 0 ? edgeGap : 0
+    readonly property int gapRight: pillAlign === 2 ? edgeGap : 0
+
     // Panel "fit content" length follows these.
-    Layout.minimumWidth: vertical ? 0 : row.implicitWidth
-    Layout.preferredWidth: vertical ? 0 : row.implicitWidth
-    Layout.maximumWidth: vertical ? -1 : row.implicitWidth
+    Layout.minimumWidth: vertical ? 0 : row.implicitWidth + gapLeft + gapRight
+    Layout.preferredWidth: vertical ? 0 : row.implicitWidth + gapLeft + gapRight
+    Layout.maximumWidth: vertical ? -1 : row.implicitWidth + gapLeft + gapRight
     Layout.minimumHeight: vertical ? row.implicitHeight : 0
     Layout.preferredHeight: vertical ? row.implicitHeight : 0
     Layout.maximumHeight: vertical ? row.implicitHeight : -1
@@ -74,7 +89,7 @@ ContainmentItem {
     readonly property int pillCorner: Math.min(pillRadiusSetting, Math.floor(pillHeight / 2))
     readonly property string frameCmd: thickness > 0
         ? "python3 -I '" + Qt.resolvedUrl("../code/frame.py").toString().replace("file://", "") + "' "
-          + Math.max(1, pillCorner) + " " + pillInset + " 0 " + (thickness - pillHeight - pillInset) + " 0"
+          + Math.max(1, pillCorner) + " " + pillInset + " " + gapRight + " " + (thickness - pillHeight - pillInset) + " " + gapLeft
         : ""
     onFrameCmdChanged: if (frameCmd.length) frameSource.connectSource(frameCmd)
     P5Support.DataSource {
@@ -106,6 +121,8 @@ ContainmentItem {
     GridLayout {
         id: row
         anchors.fill: parent
+        anchors.leftMargin: root.gapLeft
+        anchors.rightMargin: root.gapRight
         flow: root.vertical ? GridLayout.TopToBottom : GridLayout.LeftToRight
         rowSpacing: 0
         columnSpacing: 0

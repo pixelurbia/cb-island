@@ -151,7 +151,7 @@ KCMUtils.SimpleKCM {
 
         QQC2.CheckBox {
             id: movePlasmaPopups
-            text: i18n("Show Plasma notification popups at the top centre")
+            text: i18n("Show Plasma notification popups at the top, on the pill's side")
             Kirigami.FormData.label: i18n("Popups:")
         }
 

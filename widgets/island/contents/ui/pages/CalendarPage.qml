@@ -1,4 +1,5 @@
 import QtQuick
+import org.kde.plasma.plasmoid
 import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import "../parts"
@@ -21,6 +22,24 @@ Item {
 
     // ---- Add event (Proton calendars through the bridge) ----
     readonly property bool canAdd: hasFeed && feed.writableCalendars.length > 0
+    // The calendar's website, for "Open in browser": your own address (Settings → Connections), else
+    // Proton Calendar when the bridge is on, else guessed from the first calendar link.
+    readonly property string webUrl: {
+        var own = String(Plasmoid.configuration.calendarWebUrl || "").trim()
+        if (own.length) return /^https?:\/\//i.test(own) ? own : "https://" + own
+        if (Plasmoid.configuration.protonCalendar) return "https://calendar.proton.me"
+        var first = String(Plasmoid.configuration.calendarUrls || "").split(/\s+/).filter(function (u) { return u.length > 8 })[0] || ""
+        var known = [[/calendar\.proton\.me/i, "https://calendar.proton.me"],
+                     [/google\.com/i, "https://calendar.google.com"],
+                     [/outlook\.live\.com/i, "https://outlook.live.com/calendar"],
+                     [/outlook\.office(365)?\.com/i, "https://outlook.office.com/calendar"],
+                     [/icloud\.com/i, "https://www.icloud.com/calendar"],
+                     [/fastmail/i, "https://app.fastmail.com/calendar"],
+                     [/zoho\./i, "https://calendar.zoho.com"],
+                     [/nextcloud|remote\.php\/dav/i, first.replace(/^webcal:/i, "https:").replace(/\/remote\.php\/dav.*$/i, "/apps/calendar")]]
+        for (var i = 0; i < known.length; i++) if (known[i][0].test(first)) return known[i][1]
+        return ""
+    }
     readonly property bool signedOut: hasFeed && feed.protonState !== null && feed.protonState.state === "signed-out"
     property bool adding: false
     property bool addAllDay: false
@@ -144,7 +163,7 @@ Item {
                     Layout.fillWidth: true
                     text: Qt.locale().standaloneMonthName(page.shownMonth) + (page.shownYear !== page.today.getFullYear() ? " " + page.shownYear : "")
                     font.pixelSize: Look.fs(12); font.weight: Font.DemiBold
-                    color: Look.red
+                    color: Look.brand
                     elide: Text.ElideRight
                     leftPadding: 2
                 }
@@ -180,17 +199,17 @@ Item {
                     model: { page.shownMonth; page.shownYear; page.today; page.selected; if (page.feed) page.feed.events; return page.cells() }
                     Item {
                         required property var modelData
-                        width: grid.cell; height: 20
+                        width: grid.cell; height: 23          // 2 px more breathing room above and below than the circle
                         Rectangle {
                             anchors.centerIn: parent
                             width: 19; height: 19; radius: 9.5
-                            color: parent.modelData.isToday ? Look.red : Look.surface2
+                            color: parent.modelData.isToday ? Look.brand : Look.surface2
                             visible: parent.modelData.isToday || parent.modelData.isSelected
                         }
                         Rectangle {   // has events
                             visible: parent.modelData.hasEvents && !parent.modelData.isToday
                             width: 3; height: 3; radius: 1.5
-                            color: Look.red
+                            color: Look.brand
                             opacity: 0.7
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
@@ -243,7 +262,7 @@ Item {
                         Layout.fillWidth: true
                         text: page.selected.toLocaleDateString(Qt.locale(), "dddd").toUpperCase()
                         font.pixelSize: Look.fs(11); font.weight: Font.DemiBold; font.letterSpacing: 0.6
-                        color: Look.red
+                        color: Look.brand
                         elide: Text.ElideRight
                     }
                     Text {
@@ -260,6 +279,13 @@ Item {
                     primary: true; accent: Look.blue
                     pillHeight: 24; pixelSize: 11
                     onClicked: page.feed.signIn()
+                }
+                IconButton {
+                    visible: page.webUrl.length > 0
+                    size: 26; iconSize: 14
+                    icon: "internet-web-browser-symbolic"
+                    tip: "Open the full calendar in your browser"
+                    onClicked: Qt.openUrlExternally(page.webUrl)
                 }
             }
 
@@ -326,7 +352,7 @@ Item {
                     }
                     PillButton {
                         text: "All day"
-                        primary: page.addAllDay; accent: Look.red
+                        primary: page.addAllDay; accent: Look.brand
                         pillHeight: 26; pixelSize: 11
                         onClicked: page.addAllDay = !page.addAllDay
                     }
@@ -370,7 +396,7 @@ Item {
                             Rectangle {
                                 width: 8; height: 8; radius: 4
                                 anchors.verticalCenter: parent.verticalCenter
-                                color: calPick.cal && calPick.cal.color ? calPick.cal.color : Look.red
+                                color: calPick.cal && calPick.cal.color ? calPick.cal.color : Look.brand
                             }
                             Text {
                                 width: Math.min(implicitWidth, calRow.width - 14)
@@ -393,7 +419,7 @@ Item {
                     PillButton {
                         text: page.saving ? "Adding…" : "Add"
                         enabled: !page.saving
-                        primary: true; accent: Look.red
+                        primary: true; accent: Look.brand
                         pillHeight: 26; pixelSize: 11
                         onClicked: page.saveEvent()
                     }
@@ -446,7 +472,7 @@ Item {
                         anchors.left: parent.left; anchors.leftMargin: 7
                         anchors.verticalCenter: parent.verticalCenter
                         width: 3; height: parent.height - 16; radius: 1.5
-                        color: ev.modelData.color || Look.red
+                        color: ev.modelData.color || Look.brand
                     }
                     Text {
                         id: evTime
@@ -498,7 +524,7 @@ Item {
                 radius: 16
                 color: Look.surface1
                 border.width: quickField.activeFocus ? 1 : (Look.glass ? 1 : 0)
-                border.color: quickField.activeFocus ? Look.red : Look.paneEdge
+                border.color: quickField.activeFocus ? Look.brand : Look.paneEdge
                 readonly property var cal: page.hasFeed ? page.feed.writableCalendars[page.addCal] : null
 
                 // Calendar dot: click to switch calendars.
@@ -511,7 +537,7 @@ Item {
                     Rectangle {
                         anchors.centerIn: parent
                         width: 9; height: 9; radius: 4.5
-                        color: quickPill.cal && quickPill.cal.color ? quickPill.cal.color : Look.red
+                        color: quickPill.cal && quickPill.cal.color ? quickPill.cal.color : Look.brand
                     }
                     MouseArea {
                         id: dotArea
@@ -546,7 +572,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     size: 24; iconSize: 12
                     icon: "list-add-symbolic"
-                    filled: true; fillColor: Look.red
+                    filled: true; fillColor: Look.brand
                     opacity: page.quickSaving ? 0.5 : 1
                     tip: quickField.text.trim() ? "Add to " + (quickPill.cal ? quickPill.cal.name : "Proton") : "More options"
                     onClicked: if (!page.quickSaving) page.quickAdd()

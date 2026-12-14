@@ -108,6 +108,8 @@
   <entry name="pillRadius" type="Int"><default>30</default></entry>
   <entry name="textSize" type="Int"><default>100</default></entry>
   <entry name="pillTextSize" type="Int"><default>100</default></entry>
+  <entry name="pillAlign" type="Int"><default>1</default></entry>  <!-- 0 left, 1 centre, 2 right -->
+  <entry name="pillEdgeGap" type="Int"><default>0</default></entry>  <!-- px from the screen edge when left or right -->
   <entry name="pillWidth" type="Int"><default>118</default></entry>
   <entry name="pillHeight" type="Int"><default>30</default></entry>
   <entry name="askHeight" type="Int">
@@ -116,6 +118,9 @@
   <entry name="glassStyle" type="Int">
    <default>1</default>
   </entry>
+  <entry name="islandTheme" type="Int"><default>0</default></entry>  <!-- 0 own colours, 1 Pearl Frost, 2 Dusk Prism, 3 both by day/night -->
+  <entry name="eqOn" type="Bool"><default>true</default></entry>
+  <entry name="eqGains" type="String"><default></default></entry>  <!-- 10 comma-separated dB values, 31 Hz to 16 kHz -->
   <entry name="islandColor" type="String"><default></default></entry>
   <entry name="textColor" type="String"><default></default></entry>
   <entry name="accentColor" type="String"><default></default></entry>
@@ -129,6 +134,7 @@
    <label>Read Proton Calendar through the bridge (pcb)</label>
    <default>false</default>
   </entry>
+  <entry name="calendarWebUrl" type="String"><default></default></entry>  <!-- empty = worked out from the calendars -->
   <entry name="calendarUrls" type="String">
    <default></default>
   </entry>

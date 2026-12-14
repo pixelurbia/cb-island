@@ -20,7 +20,7 @@ var ALL = [
 
 var MIN_HEIGHT = 236
 var DEFAULT_HEIGHT = 236
-var DEFAULT_HEIGHTS = { controls: 340, clipboard: 300, search: 330 }    // tabs that start taller
+var DEFAULT_HEIGHTS = { controls: 340, clipboard: 300, search: 330, calendar: 264 }    // tabs that start taller
 
 function defaultHeight(id) { return DEFAULT_HEIGHTS[id] || DEFAULT_HEIGHT }
 

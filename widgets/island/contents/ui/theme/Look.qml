@@ -16,13 +16,26 @@ QtObject {
     // Glass veil strength: a dark background needs a stronger veil to read as dark over the wallpaper.
     function veil(a) { return light ? a : Math.min(0.9, a * 2.6) }
 
+    // ---- themes (Settings → Appearance → Theme; set from main.qml) ----
+    // 0 = your own colours. 1 Pearl Frost (light) and 2 Dusk Prism (dark): fixed palettes, single-colour
+    // tabs and accents, lifted cards, and an animated colour glow around the island's edge.
+    property int theme: 0
+    readonly property bool mono: theme > 0
+    readonly property color edgeA: theme === 2 ? "#58dfda" : "#f7a8cb"     // left: rose / glacial teal
+    readonly property color edgeB: theme === 2 ? "#a46cf8" : "#7fa1f4"     // right: ice blue / iris violet
+    // Theme palettes: background, text, accent.
+    readonly property var palettes: ({ 1: ["#f3f5fd", "#22202e", "#29283d"], 2: ["#20293e", "#eef2fc", "#e1ecff"] })
+
     // ---- surfaces ----
     // Glass look on: cards, chips and fields become translucent frosted panes instead of solid tints.
     // Set from main.qml.
     property bool glass: false
-    readonly property color surface1: glass ? alpha(island, 0.42) : Qt.tint(island, alpha(text, 0.05))   // cards, rows, fields
-    readonly property color surface2: glass ? alpha(island, 0.62) : Qt.tint(island, alpha(text, 0.10))   // tiles, pressed rows, open tab
-    readonly property color surface3: glass ? alpha(island, 0.75) : Qt.tint(island, alpha(text, 0.18))   // dividers you can see
+    // Themes lift cards towards white (frosted panes) instead of shading them with the text colour.
+    readonly property color surface1: glass ? alpha(island, 0.42) : mono ? Qt.tint(island, Qt.rgba(1, 1, 1, light ? 0.72 : 0.06))
+                                                                 : Qt.tint(island, alpha(text, 0.05))   // cards, rows, fields
+    readonly property color surface2: glass ? alpha(island, 0.62) : mono ? Qt.tint(island, Qt.rgba(1, 1, 1, light ? 0.95 : 0.11))
+                                                                 : Qt.tint(island, alpha(text, 0.10))   // tiles, pressed rows, open tab
+    readonly property color surface3: glass ? alpha(island, 0.75) : Qt.tint(island, alpha(text, mono ? 0.12 : 0.18))   // dividers you can see
     readonly property color paneEdge: glass ? Qt.rgba(1, 1, 1, light ? 0.70 : 0.14) : "transparent"     // bright rim on glass panes
     readonly property real sheen: light ? 1 : 0.25                     // strength of white highlights on glass
     readonly property color hairline: alpha(text, 0.08)
@@ -37,14 +50,17 @@ QtObject {
     readonly property color inverse: lum(dark) > 0.6 ? "#1c1c1e" : "#ffffff"   // text on the accent fill
 
     // ---- accents (Apple light-mode values, as Isle uses the dark ones) ----
+    // In a theme the decorative accents turn into the theme's accent: colour stays at the edge (and in
+    // album art). Red and green keep their meaning (alerts, badges, "on").
     readonly property color green: "#34c759"
     readonly property color red: "#ff3b30"
-    readonly property color orange: "#ff9500"
-    readonly property color blue: "#007aff"
-    readonly property color indigo: "#5856d6"
-    readonly property color pink: "#ff2d55"
-    readonly property color purple: "#af52de"
-    readonly property color teal: "#30b0c7"
+    readonly property color orange: mono ? dark : "#ff9500"
+    readonly property color blue: mono ? dark : "#007aff"
+    readonly property color indigo: mono ? dark : "#5856d6"
+    readonly property color pink: mono ? dark : "#ff2d55"
+    readonly property color purple: mono ? dark : "#af52de"
+    readonly property color teal: mono ? dark : "#30b0c7"
+    readonly property color brand: mono ? dark : red      // the Calendar's colour (today, the + button)
 
     // ---- type ----
     readonly property string font: ""               // empty = the system sans font

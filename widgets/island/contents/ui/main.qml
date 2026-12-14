@@ -165,15 +165,23 @@ PlasmoidItem {
     TimerState { id: timerState }
     TodoList { id: todoList }
     Binding { target: Look; property: "glass"; value: Plasmoid.configuration.glassStyle > 0 && root.wallpaper.length > 0 }
-    // User colours (empty = the default light look).
-    Binding { target: Look; property: "island"; value: Plasmoid.configuration.islandColor || "#ffffff" }
-    Binding { target: Look; property: "text"; value: Plasmoid.configuration.textColor || "#1c1c1e" }
-    Binding { target: Look; property: "dark"; value: Plasmoid.configuration.accentColor || "#1c1c1e" }
+    // Theme: 1 Pearl Frost, 2 Dusk Prism, 3 = Pearl Frost while the system colours are light, Dusk Prism
+    // while they're dark (follows CB Monitor's day/night switch). 0 = your own colours.
+    readonly property bool systemDark: Look.lum(Kirigami.Theme.backgroundColor) < 0.5
+    readonly property int themeId: {
+        var t = Plasmoid.configuration.islandTheme
+        return t === 3 ? (systemDark ? 2 : 1) : (t === 1 || t === 2 ? t : 0)
+    }
+    Binding { target: Look; property: "theme"; value: root.themeId }
+    // User colours (empty = the default light look), or the theme's.
+    Binding { target: Look; property: "island"; value: root.themeId ? Look.palettes[root.themeId][0] : (Plasmoid.configuration.islandColor || "#ffffff") }
+    Binding { target: Look; property: "text"; value: root.themeId ? Look.palettes[root.themeId][1] : (Plasmoid.configuration.textColor || "#1c1c1e") }
+    Binding { target: Look; property: "dark"; value: root.themeId ? Look.palettes[root.themeId][2] : (Plasmoid.configuration.accentColor || "#1c1c1e") }
     Binding { target: Look; property: "radiusIsland"; value: Math.max(0, Plasmoid.configuration.islandRadius) }
     Binding { target: Look; property: "radiusPill"; value: Math.max(0, Plasmoid.configuration.pillRadius) }
     Binding { target: Look; property: "fontScale"; value: Math.max(50, Plasmoid.configuration.textSize) / 100 }
     Binding { target: Look; property: "pillFontScale"; value: Math.max(50, Plasmoid.configuration.pillTextSize) / 100 }
-    Helper { id: helper; Component.onCompleted: { root.syncScreen(); root.syncPanelHeight() } }
+    Helper { id: helper; Component.onCompleted: { root.syncScreen(); root.syncPanelHeight(); root.syncPanelAlign() } }
 
     // A taller pill needs a thicker panel: the panel is the pill height + 8 (at least the usual 38).
     function syncPanelHeight() {
@@ -181,9 +189,18 @@ PlasmoidItem {
         var want = Math.max(38, Plasmoid.configuration.pillHeight + 8)
         helper.run(["panel-height", String(panelId), String(want)], function (r) {})
     }
+    // Pill position along the top (Settings → Appearance): the panel's alignment. The gap from the screen
+    // edge is transparent padding added by the island panel itself (Plasma ignores offsets on "fit" panels).
+    // The island and its alerts are placed under the pill by Plasma, so they follow it.
+    function syncPanelAlign() {
+        if (!inPanel || panelId < 0) return
+        var al = ["left", "center", "right"][Math.max(0, Math.min(2, Plasmoid.configuration.pillAlign))]
+        helper.run(["panel-align", String(panelId), al], function (r) {})
+    }
     Connections {
         target: Plasmoid.configuration
         function onPillHeightChanged() { root.syncPanelHeight() }
+        function onPillAlignChanged() { root.syncPanelAlign() }
     }
     CalendarFeed { id: calendarFeed; helper: helper }
     UsageFeed { id: usageFeed; helper: helper }

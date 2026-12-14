@@ -982,6 +982,73 @@ def plasma_script(js):
     return m.group(1) if m else ""
 
 
+def icons_filter(act):
+    """Folder View's own file filter ("hide files matching *") on every desktop. act: status|show|hide.
+    The filter you had before is kept in the desktop's settings and put back by show. -> (desktops, hidden)"""
+    js = ("var act='%s',ds=desktops(),n=0,hid=0;"
+          "function isHid(d){return Number(d.readConfig('filterMode',0))==2&&String(d.readConfig('filterPattern','*'))=='*'}"
+          "for(var i=0;i<ds.length;i++){var d=ds[i];if(d.type!='org.kde.plasma.folder')continue;"
+          "d.currentConfigGroup=['General'];n++;if(isHid(d))hid++}"
+          "if(act!='status'){var want=act=='hide';for(var i=0;i<ds.length;i++){var d=ds[i];if(d.type!='org.kde.plasma.folder')continue;"
+          "d.currentConfigGroup=['General'];var h=isHid(d);"
+          "if(want&&!h){d.writeConfig('cbIslandFilterMode',Number(d.readConfig('filterMode',0)));"
+          "d.writeConfig('cbIslandFilterPattern',String(d.readConfig('filterPattern','*')));"
+          "d.writeConfig('filterMode',2);d.writeConfig('filterPattern','*');d.reloadConfig()}"
+          "else if(!want&&h){var m=Number(d.readConfig('cbIslandFilterMode',0)),p=String(d.readConfig('cbIslandFilterPattern','*'));"
+          "if(m==2&&p=='*')m=0;d.writeConfig('filterMode',m);d.writeConfig('filterPattern',p);d.reloadConfig()}}"
+          "hid=want?n:0}"
+          "print(n+','+hid)") % act
+    raw = plasma_script(js)
+    if raw is None or not re.fullmatch(r"\d+,\d+", raw.strip()):
+        return None
+    n, hid = (int(v) for v in raw.strip().split(","))
+    return n, hid > 0
+
+
+def desktop_icons(argv):
+    """desktop-icons [status|show|hide|toggle] -> {"hidden": bool}.
+    While the CB Monitor theme is on, it hides icons itself (cb-theme icons hide|show), so that is used;
+    otherwise Folder View's file filter hides them. Show undoes both."""
+    import shutil, subprocess
+    act = argv[0] if argv else "status"
+    if act not in ("status", "show", "hide", "toggle"):
+        return out({"error": "usage: desktop-icons status|show|hide|toggle"})
+    cbdir = os.path.expanduser("~/.config/cb-monitor")
+    def read(name):
+        try:
+            with open(os.path.join(cbdir, name)) as f:
+                return f.read().strip()
+        except OSError:
+            return ""
+    cb = shutil.which("cb-theme") or (os.path.expanduser("~/.local/bin/cb-theme")
+                                      if os.access(os.path.expanduser("~/.local/bin/cb-theme"), os.X_OK) else None)
+    cb_on = bool(cb) and read("current") in ("day", "night")
+    def cb_hidden():
+        return read("icons") == "hidden"
+    f = icons_filter("status")
+    if f is None:
+        return out({"error": "couldn't reach the Plasma desktop"})
+    if f[0] == 0:
+        return out({"error": "the desktop isn't a Folder View, so it has no icons to hide", "supported": False})
+    hidden = f[1] or cb_hidden()
+    if act == "toggle":
+        act = "show" if hidden else "hide"
+    if act == "hide" and not hidden:
+        if cb_on:
+            subprocess.run([cb, "icons", "hide"], capture_output=True, timeout=30)
+        else:
+            icons_filter("hide")
+    elif act == "show" and hidden:
+        if cb_hidden() and cb:
+            subprocess.run([cb, "icons", "show"], capture_output=True, timeout=30)
+        if f[1]:
+            icons_filter("show")
+    if act != "status":
+        f = icons_filter("status")
+        hidden = bool(f and f[1]) or cb_hidden()
+    out({"hidden": hidden, "supported": True})
+
+
 def screens():
     """screens: the screens as Plasma numbers them (0 = primary) -> {"screens": [{id, x, y, w, h}]}."""
     js = ("var o=[];for(var i=0;i<screenCount;i++){var g=screenGeometry(i);"
@@ -1032,6 +1099,129 @@ def panel_height(argv):
     out({"ok": raw is not None and raw.strip() == "ok", "height": px})
 
 
+def panel_align(argv):
+    """panel-align PANEL_ID left|center|right: line the island's panel up along the top edge. No-op if already so."""
+    if len(argv) < 2 or not argv[0].isdigit() or argv[1] not in ("left", "center", "right"):
+        return out({"error": "usage: panel-align PANEL_ID left|center|right"})
+    pid, al = int(argv[0]), argv[1]
+    raw = plasma_script(f"var c=panelById({pid});if(c){{if(c.alignment!='{al}')c.alignment='{al}';print('ok')}}else print('no')")
+    out({"ok": raw is not None and raw.strip() == "ok", "alignment": al})
+
+
+# ---------------------------------------------------------------- equalizer
+# A 10-band equalizer as a PipeWire filter-chain "smart filter": WirePlumber puts it in front of the
+# current output device, so every app goes through it and it follows you when you switch outputs.
+# Runs in PipeWire's own filter-chain service; the file below is its only setting (gains included).
+EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+EQ_NODE = "effect_input.cb_island_eq"
+EQ_CONF = os.path.expanduser("~/.config/pipewire/filter-chain.conf.d/cb-island-eq.conf")
+
+
+def eq_conf_text(gains):
+    nodes, links = [], []
+    for i, (f, g) in enumerate(zip(EQ_FREQS, gains), 1):
+        label = "bq_lowshelf" if i == 1 else "bq_highshelf" if i == len(EQ_FREQS) else "bq_peaking"
+        nodes.append(f'          {{ type = builtin name = eq_band_{i} label = {label} '
+                     f'control = {{ "Freq" = {float(f)} "Q" = 1.41 "Gain" = {float(g):.1f} }} }}')
+        if i > 1:
+            links.append(f'          {{ output = "eq_band_{i-1}:Out" input = "eq_band_{i}:In" }}')
+    return ("# CB Island equalizer (written by the island; Controls tab → Equalizer). Remove it there.\n"
+            "context.modules = [\n  { name = libpipewire-module-filter-chain\n    args = {\n"
+            '      node.description = "CB Island Equalizer"\n      media.name = "CB Island Equalizer"\n'
+            "      filter.graph = {\n        nodes = [\n" + "\n".join(nodes) + "\n        ]\n"
+            "        links = [\n" + "\n".join(links) + "\n        ]\n      }\n"
+            "      audio.channels = 2\n      audio.position = [ FL FR ]\n"
+            f'      capture.props = {{ node.name = "{EQ_NODE}" media.class = Audio/Sink '
+            'filter.smart = true filter.smart.name = "cb-island-eq" }\n'
+            '      playback.props = { node.name = "effect_output.cb_island_eq" node.passive = true '
+            'filter.smart = true filter.smart.name = "cb-island-eq" }\n'
+            "    }\n  }\n]\n")
+
+
+def eq_conf_gains():
+    try:
+        with open(EQ_CONF) as f:
+            txt = f.read()
+    except OSError:
+        return None
+    g = [float(x) for x in re.findall(r'"Gain"\s*=\s*(-?[\d.]+)', txt)]
+    return g if len(g) == len(EQ_FREQS) else None
+
+
+def eq_node_id():
+    import subprocess
+    try:
+        dump = json.loads(subprocess.run(["pw-dump"], capture_output=True, text=True, timeout=10).stdout or "[]")
+    except Exception:
+        return None
+    for o in dump:
+        props = ((o.get("info") or {}).get("props") or {})
+        if o.get("type") == "PipeWire:Interface:Node" and props.get("node.name") == EQ_NODE:
+            return o.get("id")
+    return None
+
+
+def eq_systemctl(*args):
+    import subprocess
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=20)
+
+
+def eq(argv):
+    """eq status | setup | set G1,...,G10 | remove  -> {"installed", "running", "gains", "freqs"}"""
+    import subprocess, time
+    act = argv[0] if argv else "status"
+    if act == "setup":
+        if eq_conf_gains() is None:
+            writePrivate_text(EQ_CONF, eq_conf_text([0.0] * len(EQ_FREQS)))
+        r = eq_systemctl("enable", "--now", "filter-chain.service")
+        if r.returncode != 0:
+            return out({"error": "couldn't start PipeWire's filter-chain service: " + (r.stderr or "").strip()[:200]})
+        eq_systemctl("restart", "filter-chain.service")
+        for _ in range(20):
+            if eq_node_id() is not None:
+                break
+            time.sleep(0.25)
+    elif act == "set":
+        try:
+            gains = [max(-12.0, min(12.0, float(x))) for x in (argv[1] if len(argv) > 1 else "").split(",")]
+        except ValueError:
+            gains = []
+        if len(gains) != len(EQ_FREQS):
+            return out({"error": "usage: eq set G1,...,G10 (dB, -12..12)"})
+        if eq_conf_gains() is None:
+            return out({"error": "the equalizer isn't set up"})
+        nid = eq_node_id()
+        if nid is not None:
+            params = " ".join(f'"eq_band_{i}:Gain" {g:.1f}' for i, g in enumerate(gains, 1))
+            subprocess.run(["pw-cli", "set-param", str(nid), "Props", "{ params = [ " + params + " ] }"],
+                           capture_output=True, text=True, timeout=10)
+        writePrivate_text(EQ_CONF, eq_conf_text(gains))     # so it comes back the same after a restart
+    elif act == "remove":
+        try:
+            os.remove(EQ_CONF)
+        except OSError:
+            pass
+        d = os.path.dirname(EQ_CONF)
+        others = [f for f in (os.listdir(d) if os.path.isdir(d) else []) if f.endswith(".conf")]
+        if others:
+            eq_systemctl("restart", "filter-chain.service")
+        else:
+            eq_systemctl("disable", "--now", "filter-chain.service")
+    elif act != "status":
+        return out({"error": "usage: eq status|setup|set G1,...,G10|remove"})
+    gains = eq_conf_gains()
+    out({"installed": gains is not None, "running": eq_node_id() is not None,
+         "gains": gains or [0.0] * len(EQ_FREQS), "freqs": EQ_FREQS})
+
+
+def writePrivate_text(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
 def frame_cmd(argv):
     """frame RADIUS TOP RIGHT BOTTOM LEFT: write a Plasma frame SVG for a rounded rect (blur shape)."""
     try:
@@ -1078,8 +1268,14 @@ if __name__ == "__main__":
             screens()
         elif cmd == "panel-height":
             panel_height(sys.argv[2:])
+        elif cmd == "eq":
+            eq(sys.argv[2:])
+        elif cmd == "panel-align":
+            panel_align(sys.argv[2:])
         elif cmd == "move-screen":
             move_screen(sys.argv[2:])
+        elif cmd == "desktop-icons":
+            desktop_icons(sys.argv[2:])
         elif cmd == "frame":
             frame_cmd(sys.argv[2:])
         else:

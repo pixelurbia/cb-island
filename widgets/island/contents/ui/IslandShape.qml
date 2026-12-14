@@ -142,4 +142,13 @@ Item {
             }
         }
     }
+
+    // ---------- themes: colour at the edge (animated, subtle) ----------
+    EdgeGlow {
+        anchors.fill: body
+        radius: body.radius
+        visible: Look.mono && body.opacity > 0.01
+        opacity: body.opacity
+        running: visible && !shape.reduceMotion
+    }
 }

@@ -13,12 +13,20 @@ ColumnLayout {
     readonly property real normal: 65536
 
     Vol.SinkModel { id: sinks }
+    readonly property bool hasEq: {
+        sinkChips.count
+        for (var i = 0; i < sinkChips.count; i++) {
+            var it = sinkChips.itemAt(i)
+            if (it && it.dev && String(it.dev.name).indexOf("effect_input.") === 0) return true
+        }
+        return false
+    }
     Vol.SinkInputModel { id: apps }
 
     // Output devices as chips.
     Flow {
         Layout.fillWidth: true
-        visible: sinkChips.count > 1
+        visible: sinkChips.count > 2 || (sinkChips.count > 1 && !sec.hasEq)
         spacing: 6
         Repeater {
             id: sinkChips
@@ -27,6 +35,8 @@ ColumnLayout {
                 required property var model
                 readonly property var dev: model.PulseObject
                 readonly property bool current: dev && sec.sink && dev.index === sec.sink.index
+                // The island's own equalizer is a filter in front of the real device: not a device to pick.
+                visible: !(dev && String(dev.name).indexOf("effect_input.") === 0)
                 height: 24; radius: 12
                 width: chipText.implicitWidth + 20
                 color: current ? Look.dark : chipArea.containsMouse ? Look.surface3 : Look.surface2

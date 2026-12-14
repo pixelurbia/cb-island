@@ -100,6 +100,16 @@ Item {
             border.width: 1
             border.color: Qt.rgba(1, 1, 1, 0.85 * Look.sheen)
         }
+        // Themes: the same drifting colour edge as the island, scaled down for the pill.
+        EdgeGlow {
+            anchors.fill: parent
+            radius: parent.radius
+            visible: Look.mono
+            running: visible && Kirigami.Units.longDuration >= 2
+            rimWidth: 1.5
+            glowWidth: 4
+            glowBlur: 14
+        }
 
         Row {
             id: row
