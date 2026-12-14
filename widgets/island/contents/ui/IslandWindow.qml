@@ -63,6 +63,7 @@ PlasmaCore.Dialog {
     signal peekClicked()
     signal peekDismissed()
     signal closeRequested()
+    signal settingsRequested()
     signal filesDropped(var urls)
     signal interacted()                    // a click anywhere inside (keeps a hover-opened island open)
 
@@ -418,6 +419,13 @@ PlasmaCore.Dialog {
                                 triggeredOnStart: true
                                 onTriggered: headerClock.now = new Date()
                             }
+                        }
+                        IconButton {   // the widget's settings
+                            anchors.verticalCenter: parent.verticalCenter
+                            size: 24; iconSize: 14
+                            icon: "configure-symbolic"
+                            tip: "CB Island settings"
+                            onClicked: win.settingsRequested()
                         }
                     }
                 }

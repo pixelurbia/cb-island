@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC2
 import "../parts"
 import "../theme"
 
@@ -11,12 +12,83 @@ Item {
     readonly property bool hasFeed: feed !== null && feed.enabled_
     property date today: new Date()
     property date selected: new Date()
-    Component.onCompleted: if (feed) feed.refreshIfStale()
+    Component.onCompleted: { if (feed) feed.refreshIfStale(); if (canAdd) pickDefaultCal() }
     readonly property var dayEvents: { if (!hasFeed) return []; feed.events; return feed.eventsOn(selected) }
     function timeOf(d) { return Qt.formatTime(d, Qt.locale().timeFormat(Locale.ShortFormat)) }
     property int shownMonth: today.getMonth()
     property int shownYear: today.getFullYear()
     readonly property int firstDow: Qt.locale().firstDayOfWeek % 7   // 0 = Sunday
+
+    // ---- Add event (Proton calendars through the bridge) ----
+    readonly property bool canAdd: hasFeed && feed.writableCalendars.length > 0
+    readonly property bool signedOut: hasFeed && feed.protonState !== null && feed.protonState.state === "signed-out"
+    property bool adding: false
+    property bool addAllDay: false
+    property int addCal: 0
+    property string addError: ""
+    property bool saving: false
+    function parseTime(t) {   // "9", "930", "9:30", "14.30" → minutes, or -1
+        var m = String(t).trim().match(/^([01]?\d|2[0-3])(?:[:.]?([0-5]\d))?$/)
+        return m ? parseInt(m[1]) * 60 + (m[2] ? parseInt(m[2]) : 0) : -1
+    }
+    function at(mins) { return new Date(selected.getFullYear(), selected.getMonth(), selected.getDate(), Math.floor(mins / 60), mins % 60) }
+    function startAdding() {
+        var now = new Date(), next = Math.min(23 * 60, (now.getHours() + 1) * 60)
+        addTitle.text = ""; addLocation.text = ""
+        addStart.text = ("0" + Math.floor(next / 60)).slice(-2) + ":00"
+        addEnd.text = ("0" + Math.floor(Math.min(next + 60, 23 * 60 + 59) / 60)).slice(-2) + (next + 60 > 23 * 60 + 59 ? ":59" : ":00")
+        addAllDay = false; addError = ""
+        if (quickField.text.trim()) addTitle.text = quickField.text.trim()
+        adding = true
+        addTitle.forceActiveFocus()
+    }
+    // Quick add from the pill: "Dentist", "14:30 Dentist" or "9-10:30 Standup".
+    // With a start time it lasts an hour unless an end is given; without one it's all day.
+    // A bare hour counts only in a range ("9-10 X"), so "3 kids party" stays a title.
+    function quickAdd() {
+        var t = quickField.text.trim()
+        if (!t) { startAdding(); return }
+        var m = t.match(/^([01]?\d|2[0-3])(?:[:.]([0-5]\d))?(?:\s*[-–]\s*([01]?\d|2[0-3])(?:[:.]([0-5]\d))?)?\s+(.+)$/)
+        if (m && !m[2] && m[3] === undefined) m = null
+        var ev = { calendar: feed.writableCalendars[addCal] ? feed.writableCalendars[addCal].href : "", title: t, allDay: true, start: at(0), end: null }
+        if (m) {
+            var s0 = parseInt(m[1]) * 60 + (m[2] ? parseInt(m[2]) : 0)
+            var s1 = m[3] !== undefined ? parseInt(m[3]) * 60 + (m[4] ? parseInt(m[4]) : 0) : Math.min(s0 + 60, 23 * 60 + 59)
+            if (s1 <= s0) { quickError = "The end is before the start"; return }
+            ev = { calendar: ev.calendar, title: m[5].trim(), allDay: false, start: at(s0), end: at(s1) }
+        }
+        quickSaving = true; quickError = ""
+        feed.addEvent(ev, function (r) {
+            quickSaving = false
+            if (r.error) quickError = "Couldn't add: " + r.error
+            else quickField.text = ""
+        })
+    }
+    property bool quickSaving: false
+    property string quickError: ""
+    function pickDefaultCal() {
+        var d = feed ? feed.writableCalendars.findIndex(function (c) { return c.name === "My calendar" }) : -1
+        addCal = Math.max(0, d)
+    }
+    onCanAddChanged: if (canAdd) pickDefaultCal()
+
+    function saveEvent() {
+        var title = addTitle.text.trim()
+        if (!title) { addError = "Give it a title"; return }
+        var s0 = parseTime(addStart.text), s1 = parseTime(addEnd.text)
+        if (!addAllDay && (s0 < 0 || s1 < 0)) { addError = "Times look like 9:30 or 14:00"; return }
+        if (!addAllDay && s1 <= s0) { addError = "The end is before the start"; return }
+        var cal = feed.writableCalendars[addCal]
+        saving = true; addError = ""
+        feed.addEvent({
+            calendar: cal ? cal.href : "", title: title, allDay: addAllDay,
+            start: addAllDay ? at(0) : at(s0), end: addAllDay ? null : at(s1), location: addLocation.text.trim()
+        }, function (r) {
+            saving = false
+            if (r.error) addError = "Couldn't add: " + r.error
+            else adding = false
+        })
+    }
 
     Timer {
         interval: 60000; repeat: true; running: page.visible
@@ -182,10 +254,164 @@ Item {
                         elide: Text.ElideRight
                     }
                 }
+                PillButton {
+                    visible: page.signedOut
+                    text: "Sign in"; icon: "im-user-online"
+                    primary: true; accent: Look.blue
+                    pillHeight: 24; pixelSize: 11
+                    onClicked: page.feed.signIn()
+                }
+            }
+
+            // ---------------- Add event form (replaces the list while open) ----------------
+            ColumnLayout {
+                visible: page.adding
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.topMargin: 8
+                spacing: 6
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    radius: 10
+                    color: Look.surface1
+                    border.width: Look.glass ? 1 : 0
+                    border.color: Look.paneEdge
+                    QQC2.TextField {
+                        id: addTitle
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8
+                        placeholderText: "Title"
+                        placeholderTextColor: Look.text3
+                        color: Look.text
+                        font.pixelSize: Look.fs(13); font.weight: Font.Medium
+                        background: null; leftPadding: 0
+                        onAccepted: page.saveEvent()
+                        Keys.onEscapePressed: page.adding = false
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Rectangle {
+                        id: addStartBox
+                        visible: !page.addAllDay
+                        Layout.preferredWidth: 58; Layout.preferredHeight: 26
+                        radius: 8; color: Look.surface1
+                        QQC2.TextField {
+                            id: addStart
+                            anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 4
+                            color: Look.text; font.pixelSize: Look.fs(12); font.features: Look.tnum
+                            background: null; leftPadding: 0
+                            inputMethodHints: Qt.ImhPreferNumbers
+                            onAccepted: page.saveEvent()
+                            Keys.onEscapePressed: page.adding = false
+                        }
+                    }
+                    Text { visible: !page.addAllDay; text: "–"; color: Look.text2; font.pixelSize: Look.fs(12) }
+                    Rectangle {
+                        id: addEndBox
+                        visible: !page.addAllDay
+                        Layout.preferredWidth: 58; Layout.preferredHeight: 26
+                        radius: 8; color: Look.surface1
+                        QQC2.TextField {
+                            id: addEnd
+                            anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 4
+                            color: Look.text; font.pixelSize: Look.fs(12); font.features: Look.tnum
+                            background: null; leftPadding: 0
+                            inputMethodHints: Qt.ImhPreferNumbers
+                            onAccepted: page.saveEvent()
+                            Keys.onEscapePressed: page.adding = false
+                        }
+                    }
+                    PillButton {
+                        text: "All day"
+                        primary: page.addAllDay; accent: Look.red
+                        pillHeight: 26; pixelSize: 11
+                        onClicked: page.addAllDay = !page.addAllDay
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 26
+                    radius: 8
+                    color: Look.surface1
+                    QQC2.TextField {
+                        id: addLocation
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8
+                        placeholderText: "Location or meeting link (optional)"
+                        placeholderTextColor: Look.text3
+                        color: Look.text; font.pixelSize: Look.fs(12)
+                        background: null; leftPadding: 0
+                        onAccepted: page.saveEvent()
+                        Keys.onEscapePressed: page.adding = false
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    // Calendar: click to cycle through the ones the bridge can write to.
+                    Rectangle {
+                        id: calPick
+                        readonly property var cal: page.hasFeed ? page.feed.writableCalendars[page.addCal] : null
+                        readonly property bool many: page.hasFeed && page.feed.writableCalendars.length > 1
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: calRow.implicitWidth + 20
+                        Layout.preferredHeight: 26
+                        radius: 13
+                        color: calArea.containsMouse && many ? Look.surface2 : Look.surface1
+                        Row {
+                            id: calRow
+                            anchors.left: parent.left; anchors.leftMargin: 10
+                            anchors.right: parent.right; anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6
+                            Rectangle {
+                                width: 8; height: 8; radius: 4
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: calPick.cal && calPick.cal.color ? calPick.cal.color : Look.red
+                            }
+                            Text {
+                                width: Math.min(implicitWidth, calRow.width - 14)
+                                text: calPick.cal ? calPick.cal.name : ""
+                                font.pixelSize: Look.fs(11); color: Look.text
+                                elide: Text.ElideRight
+                            }
+                        }
+                        MouseArea {
+                            id: calArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: calPick.many
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.addCal = (page.addCal + 1) % page.feed.writableCalendars.length
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                    PillButton { text: "Cancel"; pillHeight: 26; pixelSize: 11; onClicked: page.adding = false }
+                    PillButton {
+                        text: page.saving ? "Adding…" : "Add"
+                        enabled: !page.saving
+                        primary: true; accent: Look.red
+                        pillHeight: 26; pixelSize: 11
+                        onClicked: page.saveEvent()
+                    }
+                }
+                Text {
+                    visible: page.addError.length > 0
+                    Layout.fillWidth: true
+                    text: page.addError
+                    color: Look.red
+                    font.pixelSize: Look.fs(11)
+                    wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                }
+                Item { Layout.fillHeight: true }
             }
 
             ListView {
                 id: events
+                visible: !page.adding
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.topMargin: 8
@@ -200,6 +426,7 @@ Item {
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                     anchors.topMargin: 4
                     text: !page.hasFeed ? "Add your calendar in the widget's settings → Connections"
+                        : page.signedOut && page.feed.events.length === 0 ? "Proton needs you to sign in again"
                         : page.feed.loading && page.feed.lastFetch === 0 ? "Loading…"
                         : page.feed.errors.length && page.feed.events.length === 0 ? "Couldn't load: " + page.feed.errors[0]
                         : "No events"
@@ -219,7 +446,7 @@ Item {
                         anchors.left: parent.left; anchors.leftMargin: 7
                         anchors.verticalCenter: parent.verticalCenter
                         width: 3; height: parent.height - 16; radius: 1.5
-                        color: Look.red
+                        color: ev.modelData.color || Look.red
                     }
                     Text {
                         id: evTime
@@ -249,6 +476,80 @@ Item {
                         pillHeight: 24; pixelSize: 11
                         onClicked: Qt.openUrlExternally(ev.modelData.join)
                     }
+                }
+            }
+
+            // ---------------- Quick add: type a title, press + ----------------
+            Text {
+                visible: page.canAdd && !page.adding && page.quickError.length > 0
+                Layout.fillWidth: true
+                Layout.topMargin: 4
+                text: page.quickError
+                color: Look.red
+                font.pixelSize: Look.fs(11)
+                elide: Text.ElideRight
+            }
+            Rectangle {
+                id: quickPill
+                visible: page.canAdd && !page.adding
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                Layout.preferredHeight: 32
+                radius: 16
+                color: Look.surface1
+                border.width: quickField.activeFocus ? 1 : (Look.glass ? 1 : 0)
+                border.color: quickField.activeFocus ? Look.red : Look.paneEdge
+                readonly property var cal: page.hasFeed ? page.feed.writableCalendars[page.addCal] : null
+
+                // Calendar dot: click to switch calendars.
+                Rectangle {
+                    id: quickDot
+                    anchors.left: parent.left; anchors.leftMargin: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 22; height: 22; radius: 11
+                    color: dotArea.containsMouse ? Look.surface2 : "transparent"
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 9; height: 9; radius: 4.5
+                        color: quickPill.cal && quickPill.cal.color ? quickPill.cal.color : Look.red
+                    }
+                    MouseArea {
+                        id: dotArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        enabled: page.hasFeed && page.feed.writableCalendars.length > 1
+                        onClicked: page.addCal = (page.addCal + 1) % page.feed.writableCalendars.length
+                    }
+                    QQC2.ToolTip.visible: dotArea.containsMouse
+                    QQC2.ToolTip.text: (quickPill.cal ? quickPill.cal.name : "") + (dotArea.enabled ? " · click to change" : "")
+                }
+                QQC2.TextField {
+                    id: quickField
+                    anchors.left: quickDot.right; anchors.leftMargin: 4
+                    anchors.right: quickPlus.left; anchors.rightMargin: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    placeholderText: "Add event · e.g. 14:30 Dentist"
+                    placeholderTextColor: Look.text3
+                    color: Look.text
+                    font.pixelSize: Look.fs(12)
+                    background: null; leftPadding: 0
+                    selectionColor: Qt.rgba(1, 0.23, 0.19, 0.3)
+                    enabled: !page.quickSaving
+                    onAccepted: page.quickAdd()
+                    onTextChanged: page.quickError = ""
+                    Keys.onEscapePressed: text = ""
+                }
+                IconButton {
+                    id: quickPlus
+                    anchors.right: parent.right; anchors.rightMargin: 4
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 24; iconSize: 12
+                    icon: "list-add-symbolic"
+                    filled: true; fillColor: Look.red
+                    opacity: page.quickSaving ? 0.5 : 1
+                    tip: quickField.text.trim() ? "Add to " + (quickPill.cal ? quickPill.cal.name : "Proton") : "More options"
+                    onClicked: if (!page.quickSaving) page.quickAdd()
                 }
             }
         }

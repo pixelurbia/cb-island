@@ -5,7 +5,11 @@
   island-helper.py usage [--claude-dir D] [--opencode-dir D] [--servers URL|TOKEN,…]
                                         -> Claude Code + OpenCode usage from their local logs; local LLM servers
   island-helper.py ask --mode cmd|api [--cmd C] [--url U --model M --token T] --messages JSON
-  island-helper.py calendar URL [URL…]  -> events from ICS links (e.g. Proton Calendar share links)
+  island-helper.py calendar [--proton] URL [URL…]
+                                        -> events from the Proton bridge and/or ICS links
+  island-helper.py bridge-status|bridge-login|bridge-logout|bridge-start
+                                        -> the Proton bridge (pcb): state, sign in (in a terminal), out, start
+  island-helper.py bridge-add --calendar HREF --title T --start ISO [--end ISO] [--all-day 1] [--location L] [--notes N]
 
 Only the standard library is used. Nothing is written except a small cache in ~/.cache/cb-island/.
 """
@@ -412,8 +416,9 @@ def work_dir(folder):
     return f if f and os.path.isdir(f) else HOME
 
 
-def terminal(argv):
-    """term [--folder DIR] [--run claude|shell] [--cmd "claude"]: open a new terminal tab (Konsole) or window."""
+def terminal(argv, inner=None):
+    """term [--folder DIR] [--run claude|shell] [--cmd "claude"]: open a new terminal tab (Konsole) or window.
+    inner: a command to run instead (callers in this file only)."""
     import shlex
     import subprocess
     opts = {"folder": "", "run": "shell", "cmd": "claude"}
@@ -421,9 +426,9 @@ def terminal(argv):
         if argv[i].startswith("--") and argv[i][2:] in opts:
             opts[argv[i][2:]] = argv[i + 1]
     folder = work_dir(opts["folder"])
-    inner = []
+    inner = list(inner or [])
     env = dict(os.environ)
-    if opts["run"] == "claude":
+    if not inner and opts["run"] == "claude":
         try:
             first = shlex.split(opts["cmd"] or "claude")[0]
         except (ValueError, IndexError):
@@ -593,6 +598,18 @@ def calendar(urls):
     win0 = now.replace(hour=0, minute=0, second=0, microsecond=0) - dt.timedelta(days=35)
     win1 = win0 + dt.timedelta(days=35 + 70)
     events, errors = [], []
+    proton, calendars = None, []
+    if urls and urls[0] == "--proton":
+        urls = urls[1:]
+        proton = bridge_status_data()
+        if proton["state"] in ("ready", "attention"):
+            try:
+                ev, calendars = bridge_events(win0, win1)
+                events += ev
+            except BridgeError as e:
+                errors.append(f"Proton: {e}")
+        else:
+            errors.append(f"Proton: {proton['message']}")
     for i, url in enumerate(urls):
         url = url.strip()
         if not url:
@@ -612,7 +629,8 @@ def calendar(urls):
         except Exception as e:  # keep going with the other links
             errors.append(f"Link {i + 1}: {e.__class__.__name__}: {e}"[:200])
     events.sort(key=lambda e: e["start"])
-    result = {"events": events, "errors": errors, "fetched": now.isoformat(), "cached": False}
+    result = {"events": events, "errors": errors, "fetched": now.isoformat(), "cached": False,
+              "proton": proton, "calendars": calendars}
     if events or not errors:
         try:
             with open(cache_file, "w", encoding="utf-8") as fh:
@@ -623,10 +641,291 @@ def calendar(urls):
         try:
             old = json.load(open(cache_file, encoding="utf-8"))
             old["errors"], old["cached"] = errors, True
+            old["proton"], old["calendars"] = proton, old.get("calendars") or []
             result = old
         except (OSError, ValueError):
             pass
     out(result)
+
+
+# ------------------------------------------------------------------ Proton bridge (pcb, in this repo's bridge/)
+# The bridge signs in to Proton itself and serves the calendars over CalDAV on 127.0.0.1. The island never
+# sees the Proton password: sign-in runs `pcb login` in a terminal. It reads and writes events over CalDAV
+# with an app password of its own (pcb client "cb-island"), which is never stored by the island.
+PCB_CLIENT = "cb-island"
+DAV_NS = {"D": "DAV:", "C": "urn:ietf:params:xml:ns:caldav", "A": "http://apple.com/ns/ical/"}
+
+
+class BridgeError(Exception):
+    pass
+
+
+def pcb(*args, timeout=25):
+    """Runs pcb --json and returns its envelope's data; raises BridgeError with pcb's message."""
+    import subprocess
+    exe = find_exe("pcb")
+    if not exe:
+        raise BridgeError("the bridge (pcb) isn't installed")
+    try:
+        p = subprocess.run([exe, "--json", "--non-interactive", *args], capture_output=True, text=True,
+                           timeout=timeout, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise BridgeError("the bridge didn't answer")
+    try:
+        env = json.loads(p.stdout)
+    except ValueError:
+        raise BridgeError((p.stderr or p.stdout or "no answer").strip().splitlines()[-1][:200])
+    if not env.get("ok"):
+        err = env.get("error") or {}
+        raise BridgeError(err.get("message") or "failed")
+    return env.get("data") or {}
+
+
+def bridge_status_data():
+    """{state: missing|stopped|signed-out|ready|attention, address, message, alerts: [..]}"""
+    if not find_exe("pcb"):
+        return {"state": "missing", "address": "", "message": "The bridge isn't installed", "alerts": []}
+    try:
+        d = pcb("status")
+    except BridgeError as e:
+        return {"state": "stopped", "address": "", "message": str(e), "alerts": []}
+    alerts = [a for a in (d.get("alerts") or [])]
+    accounts = d.get("accounts") or []
+    for a in accounts:
+        alerts += a.get("alerts") or []
+    msgs = [a.get("message", "") for a in alerts if a.get("severity") == "error"]
+    if not d.get("daemon"):
+        return {"state": "stopped", "address": "", "message": "The bridge isn't running", "alerts": msgs}
+    acc = accounts[0] if accounts else {}
+    login = acc.get("login") or {}
+    address = acc.get("address") or login.get("address") or ""
+    phase = login.get("phase") or acc.get("phase") or ""
+    if not accounts or any(a.get("code") in ("needs-login", "logged-out", "relogin") for a in alerts) \
+            or phase in ("logged-out", ""):
+        return {"state": "signed-out", "address": address, "message": "Not signed in to Proton", "alerts": msgs}
+    if msgs:
+        return {"state": "attention", "address": address, "message": msgs[0], "alerts": msgs}
+    return {"state": "ready", "address": address, "message": "Signed in" + (" as " + address if address else ""),
+            "alerts": msgs}
+
+
+def bridge_status():
+    out(bridge_status_data())
+
+
+def bridge_creds():
+    """(base URL ending in /, password) for the island's own CalDAV client; created on first use."""
+    try:
+        c = pcb("client", "show", PCB_CLIENT, "--reveal")
+    except BridgeError:
+        pcb("client", "add", PCB_CLIENT)
+        c = pcb("client", "show", PCB_CLIENT, "--reveal")
+    url, pw = c.get("url") or "", c.get("password") or ""
+    if not url or not pw:
+        raise BridgeError("no CalDAV address or password from the bridge")
+    if not re.match(r"^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?/", url):
+        raise BridgeError("the bridge isn't on this computer")  # never send the password anywhere else
+    return url.rstrip("/") + "/", pw
+
+
+def dav(method, url, password, body=None, depth=None, headers=None):
+    import base64
+    h = {"Authorization": "Basic " + base64.b64encode(f"{PCB_CLIENT}:{password}".encode()).decode(),
+         "User-Agent": "cb-island/1.0"}
+    if body is not None:
+        h["Content-Type"] = "application/xml; charset=utf-8"
+    if depth is not None:
+        h["Depth"] = depth
+    h.update(headers or {})
+    req = urllib.request.Request(url, data=body.encode() if isinstance(body, str) else body, headers=h,
+                                 method=method)
+    # No proxies: the bridge is local.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=20) as resp:
+            return resp.status, resp.read(16_000_000).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        if e.code == 503:
+            raise BridgeError("the bridge is busy or not signed in; try again shortly")
+        if e.code == 401:
+            raise BridgeError("the bridge refused the island's app password")
+        if e.code == 412:
+            raise BridgeError("that event already exists")
+        if e.code == 403:
+            raise BridgeError("that calendar is read-only")
+        raise BridgeError(f"HTTP {e.code}")
+    except urllib.error.URLError as e:
+        raise BridgeError(f"can't reach the bridge ({e.reason})")
+
+
+def bridge_calendars(base, pw):
+    import xml.etree.ElementTree as ET
+    body = ('<?xml version="1.0"?><D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" '
+            'xmlns:A="http://apple.com/ns/ical/"><D:prop><D:resourcetype/><D:displayname/><A:calendar-color/>'
+            '<D:current-user-privilege-set/><C:supported-calendar-component-set/></D:prop></D:propfind>')
+    _, text = dav("PROPFIND", base + "calendars/me/", pw, body, depth="1")
+    cals = []
+    for r in ET.fromstring(text).findall("D:response", DAV_NS):
+        href = (r.findtext("D:href", "", DAV_NS) or "").strip()
+        props = {}
+        for ps in r.findall("D:propstat", DAV_NS):
+            if "200" in (ps.findtext("D:status", "", DAV_NS) or ""):
+                prop = ps.find("D:prop", DAV_NS)
+                for p in (prop if prop is not None else []):
+                    props[p.tag] = p
+        rt = props.get("{DAV:}resourcetype")
+        if rt is None or rt.find("C:calendar", DAV_NS) is None:
+            continue
+        comps = props.get("{urn:ietf:params:xml:ns:caldav}supported-calendar-component-set")
+        if comps is not None and not any(c.get("name") == "VEVENT" for c in comps):
+            continue
+        privs = props.get("{DAV:}current-user-privilege-set")
+        writable = privs is not None and any(
+            p.find("D:" + n, DAV_NS) is not None for p in privs.findall("D:privilege", DAV_NS)
+            for n in ("write", "write-content", "bind", "all"))
+        name = props.get("{DAV:}displayname")
+        color = props.get("{http://apple.com/ns/ical/}calendar-color")
+        cals.append({"href": href, "name": (name.text if name is not None else "") or "Calendar",
+                     "color": ((color.text or "")[:7] if color is not None else ""), "writable": writable})
+    return cals
+
+
+def bridge_events(win0, win1):
+    """Every Proton event in the window, repeats expanded by the bridge; and the calendars."""
+    import urllib.parse
+    import xml.etree.ElementTree as ET
+    base, pw = bridge_creds()
+    origin = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(base))
+    z = lambda d: d.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    body = ('<?xml version="1.0"?><C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">'
+            f'<D:prop><D:getetag/><C:calendar-data><C:expand start="{z(win0)}" end="{z(win1)}"/></C:calendar-data>'
+            '</D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT">'
+            f'<C:time-range start="{z(win0)}" end="{z(win1)}"/></C:comp-filter></C:comp-filter></C:filter>'
+            '</C:calendar-query>')
+    cals = bridge_calendars(base, pw)
+    events = []
+    for cal in cals:
+        _, text = dav("REPORT", origin + cal["href"], pw, body, depth="1")
+        for r in ET.fromstring(text).findall("D:response", DAV_NS):
+            data = r.find(".//C:calendar-data", DAV_NS)
+            if data is None or not data.text:
+                continue
+            for e in parse_ics(data.text, cal["name"], win0, win1):
+                e["color"] = cal["color"]
+                e["proton"] = True
+                events.append(e)
+    return events, cals
+
+
+def ics_text(s):
+    return (s.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
+            .replace("\r\n", "\\n").replace("\n", "\\n"))
+
+
+def ics_fold(line):
+    b = line.encode()
+    if len(b) <= 75:
+        return line
+    parts, cur = [], b""
+    for ch in line:
+        cb = ch.encode()
+        if len(cur) + len(cb) > (75 if not parts else 74):
+            parts.append(cur.decode())
+            cur = b""
+        cur += cb
+    parts.append(cur.decode())
+    return "\r\n ".join(parts)
+
+
+def bridge_add(argv):
+    """bridge-add --calendar HREF --title T --start ISO --end ISO [--all-day 1] [--location L] [--notes N]"""
+    import urllib.parse
+    import uuid
+    opts = {"calendar": "", "title": "", "start": "", "end": "", "all-day": "0", "location": "", "notes": ""}
+    for i in range(0, len(argv) - 1, 2):
+        if argv[i].startswith("--") and argv[i][2:] in opts:
+            opts[argv[i][2:]] = argv[i + 1]
+    title = opts["title"].strip()
+    if not title:
+        return out({"error": "the event needs a title"})
+    try:
+        start = dt.datetime.fromisoformat(opts["start"].replace("Z", "+00:00"))
+        end = dt.datetime.fromisoformat(opts["end"].replace("Z", "+00:00")) if opts["end"] else None
+    except ValueError:
+        return out({"error": "the start or end time isn't valid"})
+    all_day = opts["all-day"] == "1"
+    try:
+        base, pw = bridge_creds()
+        split = urllib.parse.urlsplit(base)
+        href = opts["calendar"]
+        if not href:
+            cals = [c for c in bridge_calendars(base, pw) if c["writable"]]
+            if not cals:
+                return out({"error": "no Proton calendar can be written to"})
+            href = cals[0]["href"]
+        # Only paths inside the bridge's own tree: the app password goes nowhere else.
+        if not href.startswith(split.path + "calendars/me/") or ".." in href or not href.endswith("/"):
+            return out({"error": "that isn't one of the bridge's calendars"})
+        uid = str(uuid.uuid4()) + "@cb-island"
+        stamp = dt.datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        if all_day:
+            d0 = start.date()
+            d1 = end.date() if end and end.date() > d0 else d0 + dt.timedelta(days=1)
+            when = [f"DTSTART;VALUE=DATE:{d0:%Y%m%d}", f"DTEND;VALUE=DATE:{d1:%Y%m%d}"]
+        else:
+            if start.tzinfo is None:
+                start = start.astimezone()
+            if end is not None and end.tzinfo is None:
+                end = end.astimezone()
+            if end is None or end <= start:
+                end = start + dt.timedelta(hours=1)
+            u = lambda d: d.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+            when = [f"DTSTART:{u(start)}", f"DTEND:{u(end)}"]
+        lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CB Island//EN", "CALSCALE:GREGORIAN",
+                 "BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}"] + when + [f"SUMMARY:{ics_text(title)}"]
+        if opts["location"].strip():
+            lines.append(f"LOCATION:{ics_text(opts['location'].strip())}")
+        if opts["notes"].strip():
+            lines.append(f"DESCRIPTION:{ics_text(opts['notes'].strip())}")
+        lines += ["END:VEVENT", "END:VCALENDAR"]
+        ics = "\r\n".join(ics_fold(l) for l in lines) + "\r\n"
+        url = f"{split.scheme}://{split.netloc}{href}{urllib.parse.quote(uid, safe="@")}.ics"
+        dav("PUT", url, pw, ics.encode(), headers={"Content-Type": "text/calendar; charset=utf-8",
+                                                     "If-None-Match": "*"})
+    except BridgeError as e:
+        return out({"error": str(e)})
+    out({"ok": True, "uid": uid})
+
+
+def bridge_login():
+    """Opens a terminal running `pcb login`: the Proton password is typed into pcb, never into the island."""
+    import shlex
+    exe = find_exe("pcb")
+    if not exe:
+        return out({"error": "the bridge (pcb) isn't installed"})
+    script = (f"{shlex.quote(exe)} login; echo; "
+              "read -r -p 'Done. Press Enter to close this window. ' _")
+    return terminal(["--folder", HOME], inner=["sh", "-c", script])
+
+
+def bridge_logout():
+    try:
+        pcb("logout", timeout=40)
+    except BridgeError as e:
+        return out({"error": str(e)})
+    out({"ok": True})
+
+
+def bridge_start():
+    """Starts the bridge's service, installing it first if it isn't."""
+    try:
+        try:
+            pcb("service", "start")
+        except BridgeError:
+            pcb("install", timeout=60)
+    except BridgeError as e:
+        return out({"error": str(e)})
+    out({"ok": True})
 
 
 # ---- frame: blur shape for Plasma (same as island-panel/contents/code/frame.py) ----
@@ -756,6 +1055,16 @@ if __name__ == "__main__":
             ask(sys.argv[2:])
         elif cmd == "calendar":
             calendar(sys.argv[2:])
+        elif cmd == "bridge-status":
+            bridge_status()
+        elif cmd == "bridge-login":
+            bridge_login()
+        elif cmd == "bridge-logout":
+            bridge_logout()
+        elif cmd == "bridge-start":
+            bridge_start()
+        elif cmd == "bridge-add":
+            bridge_add(sys.argv[2:])
         elif cmd == "term":
             terminal(sys.argv[2:])
         elif cmd == "open":

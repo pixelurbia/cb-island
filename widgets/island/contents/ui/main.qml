@@ -304,6 +304,19 @@ PlasmoidItem {
 
     Connections {
         target: calendarFeed
+        function onSignInNeeded(message) {
+            peekQueue.push({
+                kind: "signin", priority: 2,
+                title: "Sign in to Proton again",
+                detail: "Calendar can't update · click to sign in",
+                icon: "view-calendar-symbolic",
+                accent: Look.red,
+                status: "Sign in",
+                statusAccent: Look.blue,
+                signIn: true,
+                ttlMs: 15000, page: "calendar"
+            })
+        }
         function onEventSoon(e) {
             var mins = Math.max(1, Math.round((e.start.getTime() - Date.now()) / 60000))
             peekQueue.push({
@@ -431,6 +444,10 @@ PlasmoidItem {
         visible: root.islandState === "expanded" || expandHide.running
 
         onPageRequested: function(id) { root.page = id; root.dockMode = false }
+        onSettingsRequested: {
+            root.islandState = "collapsed"
+            Plasmoid.internalAction("configure").trigger()
+        }
         onInteracted: root.pin()
         onPointerInsideChanged: if (root.hoverOpened) { if (pointerInside) hoverCloseTimer.stop(); else hoverCloseTimer.restart() }
         dockOnly: root.dockMode
@@ -462,6 +479,11 @@ PlasmoidItem {
         onPeekDismissed: peekQueue.dismiss()
 
         onPeekClicked: {
+            if (peekQueue.current && peekQueue.current.signIn) {   // Proton session ended: clicking signs in
+                calendarFeed.signIn()
+                peekQueue.dismiss()
+                return
+            }
             if (peekQueue.current && peekQueue.current.join) {   // meeting alert: clicking joins
                 Qt.openUrlExternally(peekQueue.current.join)
                 peekQueue.dismiss()

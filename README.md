@@ -65,7 +65,7 @@ notifications) on the left; animated music bars (or a moon for Do Not Disturb) o
 | **Notifications** | Your recent notifications as cards, with Clear All and a Do Not Disturb switch. |
 | **Focus** | A Pomodoro-style timer: work and break lengths, quick 1/5/10/15-minute timers. Alerts when a phase ends. |
 | **Reminders** | A checklist. Type `14:30 Call the bank` to get an alert at that time; anything else becomes a to-do. |
-| **Calendar** | A compact month on the left (dots on days with events); the selected day's events on the right with a **Join** button for video meetings. Alerts a few minutes before events. |
+| **Calendar** | A compact month on the left (dots on days with events); the selected day's events on the right, in their calendar's colour, with a **Join** button for video meetings. **+** adds an event to a Proton calendar (with the bridge). Alerts a few minutes before events. |
 | **System** | CPU (with a mini graph), memory, GPU and network. |
 | **Ask** | Prompt Claude Code, another command-line AI, or a local model, and read the answer in the island. Enter sends, Shift+Enter adds a line. With Claude Code the chat is a real session: **Terminal** or **Claude app** continues it there (`claude --resume`). Drag the handle at the bottom to make the tab taller. The terminal button opens a shell (new Konsole tab) in the Ask working folder. |
 | **AI Usage** | Claude Code tokens in the current 5-hour window and the last 7 days, OpenCode replies, and which model your local LM Studio / Ollama server has loaded. |
@@ -96,7 +96,8 @@ moving Plasma's popups to the top centre.
 
 | Setting | |
 |---|---|
-| Calendar links | ICS links, one per line. **Proton Calendar:** calendar.proton.me → Settings → Calendars → pick a calendar → Share → "Share with anyone" → copy the link. Google, iCloud, Outlook and Nextcloud ICS links work too. |
+| Proton account | **Show my Proton calendars** reads every Proton calendar through the [bridge](bridge/README.md) (`make install` in `bridge/`, then `pcb install`). **Sign in…** opens a terminal where you type your Proton password into the bridge; the island never sees it. If Proton ends the session, the island asks you to sign in again. |
+| Calendar links | ICS links, one per line. Google, iCloud, Outlook and Nextcloud ICS links work. A Proton share link works without the bridge but leaves some events out (calendar.proton.me → Settings → Calendars → Share → "Share with anyone"). |
 | Alert before events | Minutes before a timed event to alert (0 = off) |
 | Ask tab: AI client | **Command-line client** (default `claude -p`; also `opencode run`, `gemini -p`, `ollama run <model>` …) or an **OpenAI-compatible server** (URL, model, API token), e.g. LM Studio on `http://localhost:1234/v1` |
 | Ask: Claude may | *Only answer* (default), *Edit files*, or *Act with Claude Code's safety checks* (`--permission-mode auto`). The island can't show permission prompts, so the default can't change anything. |
@@ -133,6 +134,9 @@ panel must be **non-floating**: a floating panel only takes clicks where its bac
 - **Calendar** links are secret (anyone with one can read that calendar). They're stored in Plasma's widget
   settings in your home folder and only sent to the calendar's own host. The last copy is cached in
   `~/.cache/cb-island/`.
+- **Proton Calendar** goes through the bridge on `127.0.0.1`; see [its README](bridge/README.md) for what it
+  keeps. The island talks to it with its own app password (`pcb client show cb-island`), which it asks the
+  bridge for each time and never stores.
 - **AI usage** is read from the tools' own log files on your computer (`~/.claude/projects`,
   OpenCode's database, read-only). Local servers are only asked which model is loaded, and only at local
   addresses. Nothing is sent anywhere.
@@ -150,7 +154,7 @@ diagnose.sh                        # read-only report for troubleshooting
 widgets/island/
 ├── metadata.json
 └── contents/
-    ├── code/island-helper.py      # wallpaper path, AI usage, ICS calendars, Ask (stdlib Python, JSON out)
+    ├── code/island-helper.py      # wallpaper path, AI usage, ICS + Proton bridge calendars, Ask (stdlib Python, JSON out)
     ├── config/main.xml, config.qml
     └── ui/
         ├── main.qml               # adapters, alert queue, island state
@@ -234,8 +238,8 @@ when asking for help.
   the other).
 - **Nothing happens when I click the middle of the pill:** the island's panel is floating. Right-click
   the panel → *Enter Edit Mode* → turn *Floating* off (or `./panel.sh off && ./panel.sh on`).
-- **Calendar shows "Couldn't load":** use *Test links* in Connections; the link must start with
-  `https://` or `webcal://`.
+- **Calendar shows "Couldn't load":** use *Test calendars* in Connections; a link must start with
+  `https://` or `webcal://`. For Proton, *Check* shows the bridge's state; `pcb status` says more.
 - **Ask says the command wasn't found:** put the full path in the Command field
   (e.g. `/home/you/.local/bin/claude -p`).
 - **LM Studio "needs API token":** create one in LM Studio → Developer → API tokens and paste it in

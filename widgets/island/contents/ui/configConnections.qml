@@ -7,6 +7,7 @@ import "adapters"
 
 KCMUtils.SimpleKCM {
     id: page
+    property alias cfg_protonCalendar: proton.checked
     property alias cfg_calendarUrls: urls.text
     property alias cfg_eventAlertMinutes: alertMinutes.value
     property alias cfg_usageClaude: usageClaude.checked
@@ -31,18 +32,98 @@ KCMUtils.SimpleKCM {
 
     Helper { id: helper }
     property string calStatus: ""
+    property var bridge: null          // island-helper.py bridge-status
+    property string bridgeNote: ""
+    function checkBridge() {
+        helper.run(["bridge-status"], function (r) {
+            page.bridge = r && !r.error ? r : { state: "stopped", message: r ? r.error : "no answer" }
+            if (page.bridge.state === "ready") page.bridgeNote = ""
+        })
+    }
+    function bridgeRun(args, busy) {
+        page.bridgeNote = busy
+        helper.run(args, function (r) {
+            page.bridgeNote = r && r.error ? "✗ " + r.error : ""
+            page.checkBridge()
+        })
+    }
+    Component.onCompleted: checkBridge()
     property string usageStatus: ""
 
     Kirigami.FormLayout {
-        // ---------------- Proton Calendar ----------------
+        // ---------------- Proton Calendar (through the bridge) ----------------
         Item {
             Kirigami.FormData.isSection: true
             Kirigami.FormData.label: i18n("Proton Calendar")
         }
+        QQC2.CheckBox {
+            id: proton
+            Kirigami.FormData.label: i18n("Proton account:")
+            text: i18n("Show my Proton calendars")
+        }
         QQC2.Label {
             Layout.maximumWidth: Kirigami.Units.gridUnit * 24
             wrapMode: Text.Wrap
-            text: i18n("Proton Calendar is end-to-end encrypted and has no CalDAV, so the island reads a share link instead:\n1. Open calendar.proton.me → Settings → Calendars.\n2. Pick a calendar → Share → \"Share with anyone\" → Create link (full view) → Copy.\n3. Paste it below. One link per line; other calendars' .ics / webcal links work too.")
+            opacity: 0.7
+            text: i18n("Uses CB Island's bridge (pcb), which signs in to Proton, decrypts your calendars on this computer and keeps them in sync. It reads every event, including ones share links leave out, and lets you add events from the Calendar tab. You type your Proton password into the bridge in a terminal window; the island never sees it.")
+        }
+        RowLayout {
+            enabled: proton.checked
+            QQC2.Label {
+                text: !page.bridge ? i18n("Checking…")
+                    : page.bridge.state === "ready" ? "✓ " + page.bridge.message
+                    : page.bridge.state === "missing" ? "✗ " + i18n("The bridge isn't installed: run make install in cb-island/bridge")
+                    : (page.bridge.state === "attention" ? "⚠ " : "✗ ") + page.bridge.message
+                wrapMode: Text.Wrap
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 16
+            }
+        }
+        RowLayout {
+            enabled: proton.checked && page.bridge !== null && page.bridge.state !== "missing"
+            QQC2.Button {
+                visible: page.bridge !== null && page.bridge.state === "stopped"
+                text: i18n("Start the bridge")
+                icon.name: "media-playback-start"
+                onClicked: page.bridgeRun(["bridge-start"], i18n("Starting…"))
+            }
+            QQC2.Button {
+                visible: page.bridge !== null && page.bridge.state !== "stopped"
+                text: page.bridge && page.bridge.state !== "signed-out" ? i18n("Sign in again…") : i18n("Sign in…")
+                icon.name: "im-user-online"
+                onClicked: {
+                    page.bridgeNote = i18n("Finish signing in in the terminal window, then press Check.")
+                    helper.run(["bridge-login"], function (r) { if (r && r.error) page.bridgeNote = "✗ " + r.error })
+                }
+            }
+            QQC2.Button {
+                visible: page.bridge !== null && (page.bridge.state === "ready" || page.bridge.state === "attention")
+                text: i18n("Sign out")
+                icon.name: "system-log-out"
+                onClicked: page.bridgeRun(["bridge-logout"], i18n("Signing out…"))
+            }
+            QQC2.Button {
+                text: i18n("Check")
+                icon.name: "view-refresh"
+                onClicked: page.checkBridge()
+            }
+        }
+        QQC2.Label {
+            visible: page.bridgeNote.length > 0
+            text: page.bridgeNote
+            wrapMode: Text.Wrap
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            opacity: 0.8
+        }
+
+        // ---------------- Other calendars: share / ICS links ----------------
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Calendar links")
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            text: i18n("Any calendar's .ics or webcal link, one per line. A Proton Calendar share link works too, without the bridge, but leaves some events out: calendar.proton.me → Settings → Calendars → Share → \"Share with anyone\" → Create link (full view).")
         }
         QQC2.TextArea {
             id: urls
@@ -60,12 +141,12 @@ KCMUtils.SimpleKCM {
         }
         RowLayout {
             QQC2.Button {
-                text: i18n("Test links")
+                text: i18n("Test calendars")
                 icon.name: "view-refresh"
-                enabled: urls.text.trim().length > 0
+                enabled: urls.text.trim().length > 0 || proton.checked
                 onClicked: {
                     page.calStatus = i18n("Checking…")
-                    helper.run(["calendar"].concat(urls.text.split(/\s+/).filter(function (u) { return u.length > 8 })), function (r) {
+                    helper.run(["calendar"].concat(proton.checked ? ["--proton"] : []).concat(urls.text.split(/\s+/).filter(function (u) { return u.length > 8 })), function (r) {
                         if (!r || r.error) { page.calStatus = "✗ " + (r ? r.error : "no answer"); return }
                         var msg = r.events.length + " " + i18n("events found")
                         if (r.errors.length) msg += " — " + r.errors.join("; ")

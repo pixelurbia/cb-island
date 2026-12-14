@@ -125,6 +125,10 @@
   <entry name="colorfulTabs" type="Bool">
    <default>true</default>
   </entry>
+  <entry name="protonCalendar" type="Bool">
+   <label>Read Proton Calendar through the bridge (pcb)</label>
+   <default>false</default>
+  </entry>
   <entry name="calendarUrls" type="String">
    <default></default>
   </entry>
