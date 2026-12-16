@@ -5,16 +5,28 @@ time and what's playing, pops up short alerts, and opens into a panel with tabs 
 notifications, a focus timer, reminders, your calendar, system stats, quick controls, clipboard history, a
 file shelf, AI usage and an Ask box for Claude or another AI.
 
-The look follows [Isle](https://github.com/zickrian/isle) (a GNOME island), in light mode with a
-frosted-glass option; colours, sizes, corners and text size are all adjustable.
+The layout follows [Isle](https://github.com/zickrian/isle) (a GNOME island). By default it's a notch joined to
+the top edge with the dark **Prism Glass** theme; **Halo Glass**, light **Pearl Frost**, dark **Dusk Prism**, a
+floating pill and your own colours are a setting away, and sizes, corners, padding and text size are all adjustable.
 
 It started as part of the [CB Monitor](https://github.com/pixelurbia/cb-monitor) Plasma theme and works
 best alongside it, but it's a standalone widget: any Plasma 6 desktop will do.
 
+<p align="center"><img src="docs/notch-pill.png" alt="The notch at the top of the screen" width="230"></p>
+
+**Prism Glass** (each tab has its own accent colour):
+
 | | |
 |---|---|
-| ![Calendar](docs/island-calendar.png) | ![Ask](docs/island-ask.png) |
-| ![Focus](docs/island-focus.png) | ![System](docs/island-system.png) |
+| ![Music](docs/prism-music.png) | ![Weather](docs/prism-weather.png) |
+| ![Calendar](docs/prism-calendar.png) | ![Notifications](docs/prism-notifications.png) |
+| ![Focus timer](docs/prism-focus.png) | ![System](docs/prism-system.png) |
+
+**Halo Glass** (recessed well, lit lower edge):
+
+| | |
+|---|---|
+| ![Music in Halo Glass](docs/halo-music.png) | ![Weather in Halo Glass](docs/halo-weather.png) |
 
 ## Install
 
@@ -305,6 +317,7 @@ when asking for help.
 Newest first. Times are local (Pacific).
 
 **2026-12-16**
+- 08:45 — New README photos: Prism Glass and Halo Glass, and the notch.
 - 08:35 — Notch with the liquid-glass themes: the island and alerts float below it, rounded all round, so the lit
   edge isn't cut off. Other themes still hang straight from the notch.
 - 08:20 — New defaults: Prism Glass theme, notch pill 200 × 35 with 10 px bottom padding, solid island look,
