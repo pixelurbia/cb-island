@@ -1405,6 +1405,60 @@ def claude_hook(argv):
     out({"on": act == "on"})
 
 
+# ---------------------------------------------------------------- first run
+# Installed from a .plasmoid file (Add Widgets → Install from file, or the KDE Store), the island lands
+# wherever it was dropped. `setup APPLET_ID` installs the bundled panel layout, puts the island in its own
+# panel at the top (panel.sh on), and removes the copy that was dropped.
+def setup(argv):
+    import subprocess
+    if not argv or not argv[0].isdigit():
+        return out({"error": "usage: setup APPLET_ID"})
+    me = argv[0]
+    here = os.path.dirname(os.path.abspath(__file__))
+    panel_pkg = os.path.join(here, "..", "panel")              # bundled by build-plasmoid.sh
+    panel_sh = os.path.join(here, "panel.sh")
+    if not os.path.isfile(panel_sh):
+        panel_sh = os.path.expanduser("~/.local/bin/cb-island-panel")
+    if not os.path.isfile(panel_sh):
+        return out({"error": "panel.sh is missing from this package"})
+
+    def version(meta):
+        try:
+            with open(meta) as f:
+                return json.load(f)["KPlugin"].get("Version", "")
+        except (OSError, ValueError, KeyError):
+            return None
+    if os.path.isfile(os.path.join(panel_pkg, "metadata.json")):
+        have = version(os.path.expanduser("~/.local/share/plasma/plasmoids/org.cbmonitor.islandpanel/metadata.json"))
+        want = version(os.path.join(panel_pkg, "metadata.json"))
+        if have != want:
+            mode = "--install" if have is None else "--upgrade"
+            subprocess.run(["kpackagetool6", "--type", "Plasma/Applet", mode, panel_pkg], capture_output=True, timeout=30)
+    # The command the README talks about (cb-island-panel on/off/screen).
+    cmd = os.path.expanduser("~/.local/bin/cb-island-panel")
+    if os.path.abspath(panel_sh) != cmd:
+        try:
+            os.makedirs(os.path.dirname(cmd), exist_ok=True)
+            with open(panel_sh) as a, open(cmd, "w") as b:
+                b.write(a.read())
+            os.chmod(cmd, 0o755)
+        except OSError:
+            pass
+
+    env = dict(os.environ, CB_ISLAND_IGNORE=me)
+    p = subprocess.run(["bash", panel_sh, "on"], capture_output=True, text=True, timeout=60, env=env)
+    said = (p.stdout + p.stderr).strip()
+    if p.returncode != 0:
+        return out({"error": said[-300:] or "panel.sh failed"})
+    already = "already" in said
+    plasma_script(f"var c=desktops().concat(panels());for(var i=0;i<c.length;i++){{var w=c[i].widgetById({me});if(w)w.remove();}}")
+    subprocess.run(["notify-send", "-a", "CB Island", "-i", "user-desktop",
+                    "CB Island is already at the top of your screen" if already else "CB Island is at the top of your screen",
+                    "Right-click it → Configure CB Island… for themes, the notch and more."],
+                   capture_output=True, timeout=10)
+    out({"ok": True, "already": already})
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
@@ -1448,6 +1502,8 @@ if __name__ == "__main__":
             spectrum()
         elif cmd == "desktop-icons":
             desktop_icons(sys.argv[2:])
+        elif cmd == "setup":
+            setup(sys.argv[2:])
         elif cmd == "frame":
             frame_cmd(sys.argv[2:])
         else:

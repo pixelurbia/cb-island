@@ -31,7 +31,23 @@ best alongside it, but it's a standalone widget: any Plasma 6 desktop will do.
 ## Install
 
 Needs KDE Plasma 6 (Wayland or X11) and `python3` (standard on Plasma distros; used for the calendar, AI
-usage, the Ask tab and the glass look).
+usage, the Ask tab, the weather and the glass look). The live spectrum uses `parec` and alert buttons use
+`notify-send`; both come with most Plasma desktops.
+
+### From a file (easiest)
+
+1. Download `cb-island-VERSION.plasmoid` from the [latest release](https://github.com/pixelurbia/cb-island/releases/latest).
+2. Right-click the desktop → **Add or Manage Widgets…** → **Get New Widgets…** → **Install Widget From Local
+   File…**, and pick the file (or run `kpackagetool6 -t Plasma/Applet -i cb-island-VERSION.plasmoid`).
+3. Search the widget list for **CB Island** and drag it onto the desktop.
+
+On that first run the island moves itself into its own panel at the top of your primary monitor and tells you
+when it's there. It also adds the `cb-island-panel` command (`on`, `off`, `screen`; see below).
+
+To update, install the newer file the same way, then log out and back in (or run
+`systemctl --user restart plasma-plasmashell`) so Plasma loads it.
+
+### From the source
 
 ```bash
 git clone https://github.com/pixelurbia/cb-island.git
@@ -47,6 +63,8 @@ cd cb-island
 - `./install.sh --remove` uninstalls (run `./panel.sh off` first). `./install.sh --no-restart` installs
   without reloading Plasma.
 - Try it in a window without touching your desktop: `plasmawindowed org.cbmonitor.island`.
+- `./build-plasmoid.sh` builds the release file into `dist/` (the island with its panel layout and
+  `panel.sh` inside, for the first-run setup).
 
 **Updating:** `git pull && ./install.sh`.
 
@@ -54,8 +72,8 @@ cd cb-island
 
 - **Hover to open (optional):** Settings → General → *Pointing at the pill* can **open the island** or
   **show the tab dock** (the pill grows into a row of tabs; pick one to open it) when you rest the pointer on
-  the pill. It closes again when the pointer leaves, unless you click inside. Off by default; the open and
-  close delays are adjustable (250 ms / 400 ms).
+  the pill. It closes again when the pointer leaves, unless you click inside. Opens the island by default; the
+  open and close delays are adjustable (250 ms / 400 ms).
 - **Click** the pill to open the island; click it again, press **Esc**, or click elsewhere to close.
 - **Scroll** anywhere on the island to move between tabs (one tab per notch). **←/→**,
   **Ctrl+Tab** and **Ctrl+1…9** work too.
@@ -317,6 +335,8 @@ when asking for help.
 Newest first. Times are local (Pacific).
 
 **2026-12-16**
+- 08:50 — Version 0.3.0. Released as a `.plasmoid` file: install it from Plasma's widget installer and, on
+  first run, the island puts itself in its own panel at the top. `build-plasmoid.sh` builds it.
 - 08:45 — New README photos: Prism Glass and Halo Glass, and the notch.
 - 08:35 — Notch with the liquid-glass themes: the island and alerts float below it, rounded all round, so the lit
   edge isn't cut off. Other themes still hang straight from the notch.

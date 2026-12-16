@@ -15,6 +15,8 @@ STATE_DIR="$HOME/.config/cb-monitor"          # shared with the CB Monitor theme
 SCREEN_PREF="$STATE_DIR/island-screen"
 HEIGHT=35
 SAVED="$STATE_DIR/island-settings.json"       # the widget's settings, kept across off/on
+IGNORE="${CB_ISLAND_IGNORE:-0}"                # first run: the dropped copy that's about to be removed
+[[ "$IGNORE" =~ ^[0-9]+$ ]] || IGNORE=0
 
 # Plasma forgets a widget's settings when its panel is removed, so `off` saves them and `on` puts them back.
 # (searchShortcutSet is left out so the new widget registers Meta+Space again.)
@@ -75,7 +77,7 @@ case "${1:-}" in
   on)
     installed || { warn "CB Island isn't installed: run ./install.sh first"; exit 1; }
     drop_old_shortcuts
-    r="$(plasma_eval "$(screen_js)var p=panels(),found=false;for(var i=0;i<p.length;i++)if(p[i].widgets('$ISLAND_ID').length)found=true;if(found)print('exists');else{var top=null;try{top=new Panel('$PANEL_ID');}catch(e){}if(!top)top=new Panel('org.kde.panel');top.screen=isc;top.location='top';top.height=$HEIGHT;top.floating=false;top.lengthMode='fit';top.alignment='center';top.hiding='none';var w=top.addWidget('$ISLAND_ID');$(restore_js)print('added');}")" || exit 1
+    r="$(plasma_eval "$(screen_js)var p=panels(),found=false;for(var i=0;i<p.length;i++){var ws=p[i].widgets('$ISLAND_ID');for(var j=0;j<ws.length;j++)if(ws[j].id!=${IGNORE})found=true;}if(found)print('exists');else{var top=null;try{top=new Panel('$PANEL_ID');}catch(e){}if(!top)top=new Panel('org.kde.panel');top.screen=isc;top.location='top';top.height=$HEIGHT;top.floating=false;top.lengthMode='fit';top.alignment='center';top.hiding='none';var w=top.addWidget('$ISLAND_ID');$(restore_js)print('added');}")" || exit 1
     case "$r" in
       *exists*) say "The island is already on screen." ;;
       *added*)  say "Island added at the top centre." ;;
