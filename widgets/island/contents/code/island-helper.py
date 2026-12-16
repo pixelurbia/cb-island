@@ -1414,6 +1414,13 @@ def setup(argv):
     if not argv or not argv[0].isdigit():
         return out({"error": "usage: setup APPLET_ID"})
     me = argv[0]
+    # Where is this copy really? Already in a panel at the top: nothing to do (never move or remove it).
+    where = plasma_script(f"var c=desktops().concat(panels()),r='none';for(var i=0;i<c.length;i++)"
+                          f"if(c[i].widgetById({me}))r=(c[i].location||'')+'|'+c[i].type;print(r)")
+    if where is None:
+        return out({"error": "Plasma didn't answer"})
+    if where.strip().startswith("top|"):
+        return out({"ok": True, "already": True, "where": where.strip()})
     here = os.path.dirname(os.path.abspath(__file__))
     panel_pkg = os.path.join(here, "..", "panel")              # bundled by build-plasmoid.sh
     panel_sh = os.path.join(here, "panel.sh")
@@ -1451,11 +1458,20 @@ def setup(argv):
     if p.returncode != 0:
         return out({"error": said[-300:] or "panel.sh failed"})
     already = "already" in said
+    # Only take the dropped copy away once another island really sits in a top panel; mark that one as set up
+    # so it never runs this again.
+    found = plasma_script(f"var p=panels(),n=0;for(var i=0;i<p.length;i++){{if(p[i].location!='top')continue;"
+                          f"var ws=p[i].widgets('org.cbmonitor.island');for(var j=0;j<ws.length;j++)if(ws[j].id!={me})"
+                          f"{{ws[j].currentConfigGroup=['General'];ws[j].writeConfig('setupDone',true);n++}}}}print(n)")
+    def note(title, body):
+        subprocess.run(["notify-send", "-a", "CB Island", "-i", "user-desktop", title, body], capture_output=True, timeout=10)
+    if not (found or "").strip().isdigit() or int(found.strip()) < 1:
+        note("CB Island couldn't add its top panel",
+             "It stays where you put it. Try 'cb-island-panel on' in a terminal, or log out and back in and add it again.")
+        return out({"error": "no island in a top panel after panel.sh: " + said[-200:]})
     plasma_script(f"var c=desktops().concat(panels());for(var i=0;i<c.length;i++){{var w=c[i].widgetById({me});if(w)w.remove();}}")
-    subprocess.run(["notify-send", "-a", "CB Island", "-i", "user-desktop",
-                    "CB Island is already at the top of your screen" if already else "CB Island is at the top of your screen",
-                    "Right-click it → Configure CB Island… for themes, the notch and more."],
-                   capture_output=True, timeout=10)
+    note("CB Island is already at the top of your screen" if already else "CB Island is at the top of your screen",
+         "Right-click it → Configure CB Island… for themes, the notch and more.")
     out({"ok": True, "already": already})
 
 

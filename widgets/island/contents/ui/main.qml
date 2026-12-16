@@ -191,11 +191,20 @@ PlasmoidItem {
 
     // First run from a .plasmoid file: dropped on the desktop or another panel, the island moves itself into its
     // own panel at the top (once; already at the top, it just remembers that).
+    // Waits a few seconds so Plasma has placed the widget; the helper then asks Plasma where it really is.
     function firstRun() {
         if (Plasmoid.configuration.setupDone || Plasmoid.pluginName !== "org.cbmonitor.island") return
-        Plasmoid.configuration.setupDone = true
-        if (Plasmoid.location === PlasmaCore.Types.TopEdge) return
-        helper.run(["setup", String(Plasmoid.id)], function (r) { if (!r || r.error) console.warn("CB Island: setup failed:", r ? r.error : "") })
+        firstRunTimer.start()
+    }
+    Timer {
+        id: firstRunTimer
+        interval: 4000
+        onTriggered: {
+            if (Plasmoid.configuration.setupDone) return
+            Plasmoid.configuration.setupDone = true
+            if (Plasmoid.location === PlasmaCore.Types.TopEdge) return
+            helper.run(["setup", String(Plasmoid.id)], function (r) { if (!r || r.error) console.warn("CB Island: setup failed:", r ? r.error : "") })
+        }
     }
 
     // A taller pill needs a thicker panel: the panel is the pill height + 8 (at least the usual 38).

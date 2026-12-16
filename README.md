@@ -120,7 +120,7 @@ island adds it, and removes it when you turn the setting off (your settings are 
 Right-click the pill → *Configure CB Island…*
 
 **General:** which alerts to show and for how long, apps to ignore, the first tab, synced lyrics,
-**Show notifications only on the island** (on by default: turns off Plasma's own popups; see below),
+**Show notifications only on the island** (off by default; when on it turns off Plasma's own popups; see below),
 moving Plasma's popups to the top centre, and what pointing at the pill does (default: **opens the island**;
 also click only, or a tab dock).
 
@@ -162,6 +162,11 @@ Each section has a **Test** button.
 When on, the island keeps Plasma in Do Not Disturb, which hides Plasma's popups and their sounds.
 Notifications still arrive in Plasma's history and on the island. The bell on the island's Notifications
 tab then switches the *island's* own Do Not Disturb. Untick the setting to get Plasma's popups back.
+
+It's off by default: out of the box the island leaves your notification settings as they are and simply
+shows alerts alongside Plasma's.
+
+**Stuck in Do Not Disturb?** See [Troubleshooting](#notifications-stopped-stuck-in-do-not-disturb).
 
 ## The glass look
 
@@ -311,10 +316,98 @@ choice, so switching themes puts the island back on the same monitor.
 
 ## Troubleshooting
 
-**Something not working?** Run `./diagnose.sh` (read-only). It writes `cb-island-report.txt` with your Plasma
-version, session, screens, panels and any island errors from the log; check it, then share it with a screenshot
-when asking for help.
+### What it needs
 
+Everything installs into your home folder, so it works the same on image-based systems (Bazzite, Kinoite,
+Aurora, Silverblue with KDE): no `rpm-ostree` layering needed.
+
+| Needed for | Program | Usually from (Fedora package) |
+|---|---|---|
+| Everything | KDE **Plasma 6** | — |
+| The pill's setup, calendar, weather, Ask, usage, glass look | `python3` | `python3` (built in on Fedora-based systems) |
+| Installing and first-run setup | `kpackagetool6`, `dbus-send` | `kf6-kpackage`, `dbus-tools` |
+| Putting the island on your primary monitor | `kscreen-doctor` (optional: without it, Plasma's screen 0) | `kscreen` |
+| Live music spectrum (optional) | `parec` | `pulseaudio-utils` |
+| Buttons on alerts, Claude Code approvals (optional) | `notify-send` | `libnotify` |
+| Blur behind the pill (optional) | KWin's *Blur* effect, a Plasma style with blur | on by default |
+
+Check them all at once:
+```bash
+for c in plasmashell python3 kpackagetool6 dbus-send kscreen-doctor parec notify-send; do
+  command -v $c >/dev/null && echo "ok      $c" || echo "MISSING $c"; done
+```
+
+### The pill doesn't show up
+
+Work down the list; most stop at step 2 or 3.
+
+1. **Is it installed?** `kpackagetool6 -t Plasma/Applet -s org.cbmonitor.island` should print its details.
+   If not, install the `.plasmoid` again (see Install).
+2. **Reload Plasma**, so it loads the newly installed widget and its settings:
+   `systemctl --user restart plasma-plasmashell` (or log out and back in). Then drag **CB Island** onto the
+   desktop again; after a few seconds it moves to the top of the screen and a notification says so.
+3. **Add the top panel by hand:** run `cb-island-panel on` in a terminal (the first run installs this
+   command; it's the same as `./panel.sh on` from the source). It prints what happened: *Island added*,
+   *already on screen*, or why Plasma refused. If it says *already on screen* but you can't see it, run
+   `cb-island-panel screen` to see which monitor it's on and `cb-island-panel screen N` to move it.
+4. **No `cb-island-panel` command?** Use the source instead, which also installs the panel layout the island
+   sits in:
+   ```bash
+   git clone https://github.com/pixelurbia/cb-island.git && cd cb-island
+   ./install.sh        # installs both widgets and the cb-island-panel command, reloads Plasma
+   ./panel.sh on       # adds the island at the top centre
+   ```
+5. **Still nothing?** Run `./diagnose.sh` from the source folder and share `cb-island-report.txt` (check it
+   first: it lists your panels and recent Plasma log lines) with a screenshot.
+
+The island's own panel has no background, so a pill only shows once the widget inside it has loaded. A
+panel that appears with a normal Plasma background around the pill means Plasma used its standard panel
+because it hadn't picked up the island's panel layout yet; log out and back in, then
+`cb-island-panel off && cb-island-panel on`.
+
+### Notifications stopped (stuck in Do Not Disturb)
+
+With **Show notifications only on the island** on (Settings → General; off by default since 0.3.1), the
+island keeps Plasma in Do Not Disturb so only the island shows alerts. If the island is removed or never
+appears while that's on, Plasma stays in Do Not Disturb. To get notifications back:
+
+- click the bell in the system tray and turn **Do Not Disturb** off, or
+- run:
+  ```bash
+  kwriteconfig6 --file plasmanotifyrc --group DoNotDisturb --key Until --delete
+  kwriteconfig6 --file plasmanotifyrc --group Notifications --key CriticalInDndMode --delete
+  systemctl --user restart plasma-plasmashell
+  ```
+
+Versions 0.3.0 and older had this setting on by default, so installing those turned Do Not Disturb on.
+
+### The scripts
+
+You only need these when installing from the source, or when something needs fixing. All of them only
+touch your own account.
+
+| Script | What it does | What it changes |
+|---|---|---|
+| `install.sh` | Installs or updates the island **and** its panel layout (`org.cbmonitor.islandpanel`, the background-free panel the pill floats in) with `kpackagetool6`, installs `panel.sh` as the `cb-island-panel` command, records the installed version, then reloads Plasma so the new version and its settings load. `--no-restart` skips the reload; `--remove` uninstalls both widgets and the command. | `~/.local/share/plasma/plasmoids/`, `~/.local/bin/cb-island-panel`, `~/.config/cb-monitor/` |
+| `panel.sh` (`cb-island-panel`) | Puts the island on screen or takes it away, through Plasma's own scripting. `on` adds a top-centre panel (the island's layout, or Plasma's standard panel if that isn't available) with the island in it, on your primary monitor or the one you picked, and restores the settings saved by `off`. `off` saves the island's settings, then removes its panel. `screen` lists monitors; `screen N` / `screen auto` moves it. Needs `python3`, `dbus-send`, and `kscreen-doctor` to find the primary monitor. | Your Plasma panels; `~/.config/cb-monitor/` (saved settings, chosen screen) |
+| `diagnose.sh` | Read-only report: OS, Plasma and Qt versions, session type, screens, installed widget versions, whether Plasma is running an older copy (**STALE**), the island's look settings and recent island errors. | Nothing (writes `cb-island-report.txt` in the current folder) |
+| `build-plasmoid.sh` | Builds the release file `dist/cb-island-VERSION.plasmoid`: the island with its panel layout and `panel.sh` inside, so it can set itself up on first run. Needs `zip`. | `dist/` |
+
+**First-run setup** (installing from the `.plasmoid` file) does what `install.sh` + `panel.sh on` do: it
+installs the bundled panel layout, adds the `cb-island-panel` command, runs `panel.sh on`, and removes the
+copy you dropped, but only once the new island is really in its top panel. It runs once; an island already
+in a panel at the top is never moved.
+
+### Starting over
+
+```bash
+cb-island-panel off                 # removes the island's panel (settings are kept for the next 'on')
+./install.sh --remove               # from the source: removes both widgets and the command
+rm -rf ~/.config/cb-monitor/island-*  # forget saved settings and the chosen screen
+```
+If notifications are still off afterwards, see *Notifications stopped* above.
+
+### Other problems
 
 - **Settings (colours, sizes, tabs) do nothing after an update:** Plasma is still running the old island,
   which also can't save the new settings. `./install.sh` now reloads Plasma itself; if you installed another
@@ -335,6 +428,12 @@ when asking for help.
 Newest first. Times are local (Pacific).
 
 **2026-12-16**
+- 09:40 — README: a troubleshooting guide (what it needs, when the pill doesn't show, Do Not Disturb, what each
+  script does, starting over).
+- 09:20 — Version 0.3.1. Fresh installs no longer change the system: **Notifications only on the island** is now
+  off by default (it used to put Plasma in Do Not Disturb straight away), and the text colour follows the
+  theme. First-run setup waits for Plasma to place the widget, asks Plasma where it really is, and only removes
+  the dropped copy once the new top-panel island exists (it could loop and leave no island).
 - 08:50 — Version 0.3.0. Released as a `.plasmoid` file: install it from Plasma's widget installer and, on
   first run, the island puts itself in its own panel at the top. `build-plasmoid.sh` builds it.
 - 08:45 — New README photos: Prism Glass and Halo Glass, and the notch.

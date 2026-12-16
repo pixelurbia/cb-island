@@ -64,7 +64,7 @@
    <default>true</default>
   </entry>
   <entry name="islandOnlyNotifications" type="Bool">
-   <default>true</default>
+   <default>false</default>
   </entry>
   <entry name="islandDnd" type="Bool">
    <default>false</default>
@@ -138,7 +138,7 @@
   <entry name="eqOn" type="Bool"><default>true</default></entry>
   <entry name="eqGains" type="String"><default></default></entry>  <!-- 10 comma-separated dB values, 31 Hz to 16 kHz -->
   <entry name="islandColor" type="String"><default></default></entry>
-  <entry name="textColor" type="String"><default>#000000</default></entry>
+  <entry name="textColor" type="String"><default></default></entry>
   <entry name="accentColor" type="String"><default></default></entry>
   <entry name="albumTint" type="Bool">
    <default>true</default>
