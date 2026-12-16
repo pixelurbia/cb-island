@@ -222,7 +222,8 @@ PlasmaCore.Dialog {
             id: shape
             anchors.fill: parent
             // Notch: the island hangs straight from the top edge (no gap), as if it grows out of the notch.
-            notch: Plasmoid.configuration.pillStyle === 1 && win.location === PlasmaCore.Types.TopEdge
+            // The liquid-glass themes keep it floating, rounded all round: their lit edge would be cut off.
+            notch: Plasmoid.configuration.pillStyle === 1 && win.location === PlasmaCore.Types.TopEdge && !Look.liquid
             anchors.topMargin: notch ? 0 : 8
             mode: win.mode
             // Each tab's own height (drag the handle at the bottom; remembered in the settings).

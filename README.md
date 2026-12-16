@@ -305,6 +305,8 @@ when asking for help.
 Newest first. Times are local (Pacific).
 
 **2026-12-16**
+- 08:35 — Notch with the liquid-glass themes: the island and alerts float below it, rounded all round, so the lit
+  edge isn't cut off. Other themes still hang straight from the notch.
 - 08:20 — New defaults: Prism Glass theme, notch pill 200 × 35 with 10 px bottom padding, solid island look,
   pointing at the pill opens the island.
 - 08:05 — Appearance: **pill text padding** (left, right, top, bottom) and **space between items**, for the pill and the notch.
