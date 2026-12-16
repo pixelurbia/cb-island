@@ -1,5 +1,7 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
+import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
 import "../parts"
 import "../theme"
@@ -9,6 +11,9 @@ Item {
     id: page
     required property var media
     property var volume: null
+    // The bar and volume colour: the theme's music accent in the glass themes.
+    readonly property color seekColor: Look.liquid ? Look.accentFor("media") : Look.text
+    readonly property bool glowOn: Plasmoid.configuration.albumGlow
 
     Component.onCompleted: media.tracking = true
     Component.onDestruction: media.tracking = false
@@ -29,15 +34,39 @@ Item {
         Item {
             Layout.fillHeight: true
             Layout.preferredWidth: height
+            // Album-art glow: the cover itself, blurred, softly lit behind it.
+            Image {
+                id: glowSrc
+                anchors.fill: cover
+                source: page.glowOn ? page.media.artUrl : ""
+                sourceSize.width: 64; sourceSize.height: 64
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                visible: false
+            }
+            MultiEffect {
+                anchors.fill: cover
+                anchors.margins: -2
+                visible: page.glowOn && glowSrc.status === Image.Ready
+                source: glowSrc
+                autoPaddingEnabled: true
+                blurEnabled: true
+                blur: 1.0
+                blurMax: 32
+                saturation: 0.4
+                opacity: Look.light ? 0.55 : 0.8
+                Behavior on opacity { NumberAnimation { duration: 300 } }
+            }
             Kirigami.ShadowedImage {
                 id: cover
                 anchors.fill: parent
+                anchors.margins: page.glowOn ? 6 : 0
                 radius: 16
                 color: Look.surface1
                 source: page.media.artUrl
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                shadow.size: 14
+                shadow.size: page.glowOn ? 0 : 14
                 shadow.yOffset: 4
                 shadow.color: Qt.rgba(0, 0, 0, 0.18)
                 border.width: 1
@@ -58,14 +87,36 @@ Item {
             Layout.fillHeight: true
             spacing: 0
 
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: 4
-                text: page.media.title || "Unknown track"
-                font.pixelSize: Look.fs(18); font.weight: Font.DemiBold; font.letterSpacing: -0.2
-                color: Look.text
-                elide: Text.ElideRight; maximumLineCount: 1
-                textFormat: Text.PlainText
+                spacing: 12
+                Text {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    text: page.media.title || "Unknown track"
+                    font.pixelSize: Look.fs(18); font.weight: Font.DemiBold; font.letterSpacing: -0.2
+                    color: Look.text
+                    elide: Text.ElideRight; maximumLineCount: 1
+                    textFormat: Text.PlainText
+                }
+                // Live spectrum of what's playing (Settings → Appearance).
+                Column {
+                    visible: Plasmoid.configuration.musicSpectrum
+                    Layout.alignment: Qt.AlignTop | Qt.AlignRight
+                    spacing: 3
+                    Text {
+                        anchors.right: parent.right
+                        text: "SPECTRUM"
+                        font.pixelSize: Look.fs(9); font.weight: Font.DemiBold; font.letterSpacing: 1.2
+                        color: Look.text3
+                    }
+                    Spectrum {
+                        active: parent.visible && page.visible && page.media.playing
+                        color: page.seekColor
+                        height: 20
+                    }
+                }
             }
             Text {
                 Layout.fillWidth: true
@@ -80,9 +131,12 @@ Item {
             Item { Layout.fillHeight: true }
 
             // Scrubber, times underneath at each end.
-            LevelBar {
+            SeekBar {
                 Layout.fillWidth: true
-                thickness: 5
+                style: Plasmoid.configuration.seekStyle
+                fill: page.seekColor
+                playing: page.media.playing
+                seed: page.media.title || ""
                 interactive: page.media.canSeek
                 value: page.media.lengthMs > 0 ? page.media.positionMs / page.media.lengthMs : 0
                 onMoved: function(v) { page.media.seekTo(v * page.media.lengthMs) }
@@ -152,7 +206,7 @@ Item {
                         width: 64
                         thickness: 4
                         interactive: true
-                        fill: page.volume && page.volume.muted ? Look.text3 : Look.text
+                        fill: page.volume && page.volume.muted ? Look.text3 : page.seekColor
                         value: page.volume ? Math.min(1, page.volume.percent / 100) : 0
                         onMoved: function(v) { page.volume.setPercent(Math.round(v * 100)) }
                     }

@@ -19,6 +19,8 @@ Row {
             required property var modelData
             readonly property bool open: modelData.id === tabs.current
             readonly property color accent: tabs.colorful && modelData.accent ? modelData.accent : Look.text
+            // Glass themes: Prism tints the open tab with its accent; Halo makes it a white chip.
+            readonly property color chipText: Look.halo ? "#18213a" : Look.text
             height: 26
             width: open ? label.implicitWidth + 20 + 16 + 6 : 32
             Behavior on width { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
@@ -26,11 +28,13 @@ Row {
             Rectangle {
                 anchors.fill: parent
                 radius: height / 2
-                color: tab.open ? (tabs.colorful ? Qt.rgba(tab.accent.r, tab.accent.g, tab.accent.b, 0.16) : Look.surface2)
+                color: tab.open ? (Look.prism ? Look.alpha(Look.pageAccent, 0.20)
+                                   : Look.halo ? "#eef3fc"
+                                   : tabs.colorful ? Qt.rgba(tab.accent.r, tab.accent.g, tab.accent.b, 0.16) : Look.surface2)
                                 : (area.containsMouse ? Look.hover : "transparent")
                 // Themes outline the open tab (a frosted pill).
-                border.width: tab.open && Look.mono ? 1 : 0
-                border.color: Look.alpha(Look.text, Look.light ? 0.07 : 0.16)
+                border.width: tab.open && Look.mono && !Look.halo ? 1 : 0
+                border.color: Look.prism ? Look.alpha(Look.pageAccent, 0.55) : Look.alpha(Look.text, Look.light ? 0.07 : 0.16)
                 Behavior on color { ColorAnimation { duration: 150 } }
             }
             Row {
@@ -40,7 +44,7 @@ Row {
                     width: 16; height: 16
                     anchors.verticalCenter: parent.verticalCenter
                     source: tab.modelData.icon; isMask: true
-                    color: tabs.colorful ? tab.accent : (tab.open ? Look.text : Look.text2)
+                    color: tabs.colorful ? tab.accent : (tab.open ? (Look.prism ? Look.pageAccent : tab.chipText) : Look.text2)
                     opacity: tab.open || !tabs.colorful ? 1 : 0.7
                 }
                 Text {
@@ -49,7 +53,7 @@ Row {
                     anchors.verticalCenter: parent.verticalCenter
                     text: tab.modelData.label
                     font.pixelSize: Look.fs(13); font.weight: Font.DemiBold
-                    color: Look.text
+                    color: tab.chipText
                 }
             }
             Rectangle {   // unseen badge (red dot)

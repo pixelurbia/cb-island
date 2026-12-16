@@ -46,7 +46,7 @@ Item {
         height: 32
         radius: height / 2
         color: Look.surface1
-        border.width: Look.glass ? 1 : 0
+        border.width: Look.panes ? 1 : 0
         border.color: Look.paneEdge
         RowLayout {
             anchors.fill: parent

@@ -31,7 +31,8 @@ Item {
             return
         }
 
-        if (item.kind === current.kind) {
+        // Same kind replaces the current alert, except one still waiting for an answer (Allow / Deny).
+        if (item.kind === current.kind && !(current.actions && current.actions.length)) {
             _show(item)
             return
         }

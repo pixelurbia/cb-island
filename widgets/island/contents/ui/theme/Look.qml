@@ -19,24 +19,42 @@ QtObject {
     // ---- themes (Settings → Appearance → Theme; set from main.qml) ----
     // 0 = your own colours. 1 Pearl Frost (light) and 2 Dusk Prism (dark): fixed palettes, single-colour
     // tabs and accents, lifted cards, and an animated colour glow around the island's edge.
+    // 4 Prism Glass and 5 Halo Glass (dark, liquid glass): smoked glass over the blurred wallpaper.
+    //   Prism Glass: each tab has its own accent, slow spectral ribbons inside, a glow in the tab's colour.
+    //   Halo Glass: a recessed content well, white open tab, and a brighter, refracted lower edge.
     property int theme: 0
     readonly property bool mono: theme > 0
-    readonly property color edgeA: theme === 2 ? "#58dfda" : "#f7a8cb"     // left: rose / glacial teal
-    readonly property color edgeB: theme === 2 ? "#a46cf8" : "#7fa1f4"     // right: ice blue / iris violet
+    readonly property bool liquid: theme >= 4          // the glass themes
+    readonly property bool prism: theme === 4
+    readonly property bool halo: theme === 5
+    // Prism Glass: the open tab's accent (set from IslandWindow); also the accent for buttons and bars.
+    property color pageAccent: "#b79cff"
+    readonly property var tabAccents: ({
+        usage: "#9fd8ff", ask: "#b79cff", shelf: "#8ff0c8", clipboard: "#a9a6ff", controls: "#8fdcff",
+        system: "#7fe3c9", calendar: "#d3a6ff", todo: "#ffc27a", notifications: "#9db4ff", lyrics: "#e59cf0",
+        media: "#ff9ec4", search: "#7fe9f5", focus: "#ffab91", weather: "#9fd0ff"
+    })
+    function accentFor(id) { return tabAccents[id] || "#b79cff" }
+    readonly property color edgeA: theme === 4 ? pageAccent : theme === 5 ? "#bfe0ff" : theme === 2 ? "#58dfda" : "#f7a8cb"
+    readonly property color edgeB: theme === 4 ? "#8b6cf6" : theme === 5 ? "#b9a8ff" : theme === 2 ? "#a46cf8" : "#7fa1f4"
     // Theme palettes: background, text, accent.
-    readonly property var palettes: ({ 1: ["#f3f5fd", "#22202e", "#29283d"], 2: ["#20293e", "#eef2fc", "#e1ecff"] })
+    readonly property var palettes: ({ 1: ["#f3f5fd", "#22202e", "#29283d"], 2: ["#20293e", "#eef2fc", "#e1ecff"],
+                                       4: ["#1c1a32", "#f1eefc", "#b79cff"], 5: ["#18213a", "#eef3fc", "#d4e6ff"] })
+    // How opaque the smoked glass is (over the blurred wallpaper); without a wallpaper it's solid.
+    readonly property real liquidVeil: theme === 4 ? 0.90 : 0.92
 
     // ---- surfaces ----
     // Glass look on: cards, chips and fields become translucent frosted panes instead of solid tints.
     // Set from main.qml.
     property bool glass: false
+    readonly property bool panes: glass || liquid     // cards get a thin bright edge
     // Themes lift cards towards white (frosted panes) instead of shading them with the text colour.
-    readonly property color surface1: glass ? alpha(island, 0.42) : mono ? Qt.tint(island, Qt.rgba(1, 1, 1, light ? 0.72 : 0.06))
+    readonly property color surface1: liquid ? Qt.rgba(1, 1, 1, 0.055) : glass ? alpha(island, 0.42) : mono ? Qt.tint(island, Qt.rgba(1, 1, 1, light ? 0.72 : 0.06))
                                                                  : Qt.tint(island, alpha(text, 0.05))   // cards, rows, fields
-    readonly property color surface2: glass ? alpha(island, 0.62) : mono ? Qt.tint(island, Qt.rgba(1, 1, 1, light ? 0.95 : 0.11))
+    readonly property color surface2: liquid ? Qt.rgba(1, 1, 1, 0.10) : glass ? alpha(island, 0.62) : mono ? Qt.tint(island, Qt.rgba(1, 1, 1, light ? 0.95 : 0.11))
                                                                  : Qt.tint(island, alpha(text, 0.10))   // tiles, pressed rows, open tab
-    readonly property color surface3: glass ? alpha(island, 0.75) : Qt.tint(island, alpha(text, mono ? 0.12 : 0.18))   // dividers you can see
-    readonly property color paneEdge: glass ? Qt.rgba(1, 1, 1, light ? 0.70 : 0.14) : "transparent"     // bright rim on glass panes
+    readonly property color surface3: liquid ? Qt.rgba(1, 1, 1, 0.16) : glass ? alpha(island, 0.75) : Qt.tint(island, alpha(text, mono ? 0.12 : 0.18))   // dividers you can see
+    readonly property color paneEdge: liquid ? Qt.rgba(1, 1, 1, 0.07) : glass ? Qt.rgba(1, 1, 1, light ? 0.70 : 0.14) : "transparent"     // bright rim on glass panes
     readonly property real sheen: light ? 1 : 0.25                     // strength of white highlights on glass
     readonly property color hairline: alpha(text, 0.08)
     readonly property color hover: alpha(text, 0.05)

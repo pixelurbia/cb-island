@@ -16,7 +16,7 @@ Rectangle {
     implicitHeight: 46
     radius: Look.radiusCard
     color: on ? Look.dark : area.pressed ? Look.surface3 : area.containsMouse ? Qt.tint(Look.surface2, Look.hover) : Look.surface2
-    border.width: Look.glass && !on ? 1 : 0
+    border.width: Look.panes && !on ? 1 : 0
     border.color: Look.paneEdge
     Behavior on color { ColorAnimation { duration: Look.quick } }
 

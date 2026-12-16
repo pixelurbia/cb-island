@@ -96,7 +96,7 @@
   <entry name="assistantFolder" type="String">
    <default></default>
   </entry>
-  <entry name="hoverOpen" type="Int"><default>0</default></entry>
+  <entry name="hoverOpen" type="Int"><default>1</default></entry>
   <entry name="hoverOpenDelay" type="Int"><default>250</default></entry>
   <entry name="hoverCloseDelay" type="Int"><default>400</default></entry>
   <entry name="searchShortcutSet" type="Bool"><default>false</default></entry>
@@ -110,19 +110,34 @@
   <entry name="pillTextSize" type="Int"><default>100</default></entry>
   <entry name="pillAlign" type="Int"><default>1</default></entry>  <!-- 0 left, 1 centre, 2 right -->
   <entry name="pillEdgeGap" type="Int"><default>0</default></entry>  <!-- px from the screen edge when left or right -->
-  <entry name="pillWidth" type="Int"><default>118</default></entry>
-  <entry name="pillHeight" type="Int"><default>30</default></entry>
+  <entry name="pillWidth" type="Int"><default>200</default></entry>
+  <entry name="pillStyle" type="Int"><default>1</default></entry>  <!-- 0 floating pill, 1 notch joined to the top edge -->
+  <!-- Pill text padding, px. The text is centred in the room left inside the padding; the pill widens if it must. -->
+  <entry name="pillPadLeft" type="Int"><default>13</default></entry>
+  <entry name="pillPadRight" type="Int"><default>13</default></entry>
+  <entry name="pillPadTop" type="Int"><default>0</default></entry>
+  <entry name="pillPadBottom" type="Int"><default>10</default></entry>
+  <entry name="pillGap" type="Int"><default>8</default></entry>  <!-- px between the pill's clock and icons -->
+  <entry name="islandWidth" type="Int"><default>760</default></entry>  <!-- the opened island, px -->
+  <entry name="weatherPlace" type="String"><default></default></entry>  <!-- town for the Weather tab -->
+  <entry name="weatherUnits" type="Int"><default>0</default></entry>  <!-- 0 from your region, 1 °C, 2 °F -->
+  <entry name="claudeApprovals" type="Bool"><default>false</default></entry>  <!-- PermissionRequest hook in ~/.claude/settings.json -->
+  <entry name="claudeApprovalWait" type="Int"><default>60</default></entry>
+  <entry name="seekStyle" type="Int"><default>1</default></entry>  <!-- music progress: 0 line, 1 wave, 2 bars, 3 dots, 4 capsule -->
+  <entry name="musicSpectrum" type="Bool"><default>true</default></entry>
+  <entry name="albumGlow" type="Bool"><default>true</default></entry>
+  <entry name="pillHeight" type="Int"><default>35</default></entry>
   <entry name="askHeight" type="Int">
    <default>420</default>
   </entry>
   <entry name="glassStyle" type="Int">
-   <default>1</default>
+   <default>0</default>
   </entry>
-  <entry name="islandTheme" type="Int"><default>0</default></entry>  <!-- 0 own colours, 1 Pearl Frost, 2 Dusk Prism, 3 both by day/night -->
+  <entry name="islandTheme" type="Int"><default>4</default></entry>  <!-- 0 own colours, 1 Pearl Frost, 2 Dusk Prism, 3 both by day/night, 4 Prism Glass, 5 Halo Glass -->
   <entry name="eqOn" type="Bool"><default>true</default></entry>
   <entry name="eqGains" type="String"><default></default></entry>  <!-- 10 comma-separated dB values, 31 Hz to 16 kHz -->
   <entry name="islandColor" type="String"><default></default></entry>
-  <entry name="textColor" type="String"><default></default></entry>
+  <entry name="textColor" type="String"><default>#000000</default></entry>
   <entry name="accentColor" type="String"><default></default></entry>
   <entry name="albumTint" type="Bool">
    <default>true</default>

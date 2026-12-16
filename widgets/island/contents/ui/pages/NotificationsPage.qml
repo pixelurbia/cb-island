@@ -121,6 +121,22 @@ Item {
                         elide: Text.ElideRight; maximumLineCount: 1
                     }
                 }
+                // The notification's buttons (e.g. a Claude Code approval: Allow / Deny / Ask in terminal).
+                Row {
+                    readonly property var acts: card.modelData.actions || []
+                    visible: acts.length > 0
+                    spacing: 6
+                    Repeater {
+                        model: parent.acts.slice(0, 3)
+                        PillButton {
+                            required property var modelData
+                            required property int index
+                            text: modelData.label
+                            primary: index === 0
+                            onClicked: page.notify.invokeAction(card.modelData.id, modelData.name)
+                        }
+                    }
+                }
                 IconButton {
                     size: 24; iconSize: 12
                     icon: "window-close-symbolic"

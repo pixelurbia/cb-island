@@ -38,7 +38,16 @@ Item {
     // Settings → Appearance → Pill size. Content (a playing track, a timer) can make it wider.
     readonly property int setWidth: Math.max(40, Plasmoid.configuration.pillWidth)
     readonly property int setHeight: Math.max(20, Plasmoid.configuration.pillHeight)
-    implicitWidth: Math.max(setWidth, row.implicitWidth + 26)
+    // Settings → Appearance → Pill style: 0 a floating pill, 1 a notch joined to the top of the screen
+    // (square top corners, the panel's full height; the island grows out of it).
+    readonly property bool notch: Plasmoid.configuration.pillStyle === 1
+    clip: notch          // the shape reaches above the top edge so its top corners are cut square
+    // Settings → Appearance → Pill text padding.
+    readonly property int padL: Math.max(0, Plasmoid.configuration.pillPadLeft)
+    readonly property int padR: Math.max(0, Plasmoid.configuration.pillPadRight)
+    readonly property int padT: Math.max(0, Plasmoid.configuration.pillPadTop)
+    readonly property int padB: Math.max(0, Plasmoid.configuration.pillPadBottom)
+    implicitWidth: Math.max(setWidth, row.implicitWidth + padL + padR)
     implicitHeight: setHeight
     Layout.minimumWidth: implicitWidth
     Layout.preferredWidth: implicitWidth
@@ -68,16 +77,20 @@ Item {
 
     Rectangle {
         id: shape
-        anchors.centerIn: parent
+        // Notch: as tall as the panel, plus the corner radius above it (cut off), so only the bottom is round.
+        readonly property real r: Math.min(Look.radiusPill, (pill.notch ? pill.height : Math.min(pill.height - 6, pill.setHeight)) / 2)
+        x: 0
+        y: pill.notch ? -r : (parent.height - height) / 2
         width: parent.width
-        height: Math.min(parent.height - 6, pill.setHeight)
-        radius: Math.min(Look.radiusPill, height / 2)
+        height: pill.notch ? pill.height + r : Math.min(parent.height - 6, pill.setHeight)
+        radius: r
         // Same veil as the island: solid white, or milky over the glass.
         color: !pill.glass ? Look.island
+             : Look.liquid ? Look.alpha(Look.island, 0.72)
              : pill.glassStyle === 1 ? Look.alpha(Look.island, Look.veil(0.48)) : Look.alpha(Look.island, Look.veil(0.30))
         border.width: 1
         border.color: pill.glass ? Look.alpha(Look.text, 0.10) : Look.hairline
-        scale: area.pressed ? 0.97 : 1
+        scale: area.pressed && !pill.notch ? 0.97 : 1
         Behavior on scale { NumberAnimation { duration: Look.quick } }
 
         // Top sheen and bright inner rim, as on the island.
@@ -104,17 +117,25 @@ Item {
         EdgeGlow {
             anchors.fill: parent
             radius: parent.radius
-            visible: Look.mono
+            visible: Look.mono && !Look.halo
             running: visible && Kirigami.Units.longDuration >= 2
             rimWidth: 1.5
             glowWidth: 4
             glowBlur: 14
         }
+        HaloEdge {
+            anchors.fill: parent
+            radius: parent.radius
+            visible: Look.halo
+            running: visible && Kirigami.Units.longDuration >= 2
+        }
 
         Row {
             id: row
             anchors.centerIn: parent
-            spacing: 8
+            anchors.horizontalCenterOffset: (pill.padL - pill.padR) / 2
+            anchors.verticalCenterOffset: (pill.notch ? shape.r / 2 : 0) + (pill.padT - pill.padB) / 2
+            spacing: Math.max(0, Plasmoid.configuration.pillGap)
 
             // ---- play / pause ----
             Item {

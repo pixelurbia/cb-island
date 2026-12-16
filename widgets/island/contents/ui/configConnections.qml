@@ -11,6 +11,10 @@ KCMUtils.SimpleKCM {
     property alias cfg_calendarUrls: urls.text
     property alias cfg_calendarWebUrl: webUrl.text
     property alias cfg_eventAlertMinutes: alertMinutes.value
+    property alias cfg_weatherPlace: weatherPlace.text
+    property alias cfg_claudeApprovals: claudeApprovals.checked
+    property alias cfg_claudeApprovalWait: claudeApprovalWait.value
+    property alias cfg_weatherUnits: weatherUnits.currentIndex
     property alias cfg_usageClaude: usageClaude.checked
     property alias cfg_usageOpenCode: usageOpenCode.checked
     property alias cfg_usageBlockBudgetK: blockBudget.value
@@ -173,6 +177,50 @@ KCMUtils.SimpleKCM {
             id: alertMinutes
             Kirigami.FormData.label: i18n("Alert before events (min):")
             from: 0; to: 60
+        }
+
+        Item { Kirigami.FormData.isSection: true; Kirigami.FormData.label: i18n("Weather") }
+        QQC2.TextField {
+            id: weatherPlace
+            Kirigami.FormData.label: i18n("Town:")
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 16
+            placeholderText: i18n("e.g. Portland, Oregon  or  45.52, -122.68")
+        }
+        QQC2.ComboBox {
+            id: weatherUnits
+            Kirigami.FormData.label: i18n("Units:")
+            model: [i18n("From your region"), i18n("°C, km/h"), i18n("°F, mph")]
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("The Weather tab uses Open-Meteo (free, no account). Only this town name, or its coordinates, is sent.")
+        }
+
+        // ---------------- Claude Code approvals ----------------
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Claude Code approvals")
+        }
+        QQC2.CheckBox {
+            id: claudeApprovals
+            Kirigami.FormData.label: i18n("Approvals:")
+            text: i18n("Answer Claude Code's permission prompts from the island")
+        }
+        QQC2.SpinBox {
+            id: claudeApprovalWait
+            enabled: claudeApprovals.checked
+            Kirigami.FormData.label: i18n("Then ask in the terminal after:")
+            from: 10; to: 600; stepSize: 10
+            textFromValue: function (v) { return v + " s" }
+            valueFromText: function (t) { return parseInt(t) || 60 }
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("When Claude Code is about to ask \"may I use this tool?\", the island pops up with Allow, Deny and Ask in terminal. Allow is for that one request only. If you don't answer in time, or there's no desktop (ssh), the terminal asks as usual. This adds a hook to ~/.claude/settings.json (a backup is kept the first time) and removes it again when you turn this off.")
         }
 
         // ---------------- Ask (AI client) ----------------

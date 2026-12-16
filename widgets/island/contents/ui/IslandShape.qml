@@ -27,14 +27,18 @@ Item {
     property real peekHeight: 52
     property real fullWidth: 620
     property real fullHeight: 236
-    readonly property real bodyHeight: body.height
+    // Notch (Settings → Appearance → Pill style): the island hangs from the top edge with square top
+    // corners. The body reaches `cut` px above the top, where the shape clips it off.
+    property bool notch: false
+    clip: notch
+    readonly property real bodyHeight: body.height - body.cut
     property bool instant: false          // skip the spring (while dragging the height)
     property real pillWidth: 150
     property real pillHeight: 30
     readonly property real targetWidth: mode === "expanded" ? fullWidth : mode === "peek" ? peekWidth : pillWidth
     readonly property real targetHeight: mode === "expanded" ? fullHeight : mode === "peek" ? peekHeight : pillHeight
     readonly property real targetRadius: mode === "expanded" ? Look.radiusIsland : mode === "peek" ? Look.radiusPeek : Math.min(Look.radiusPill, pillHeight / 2)
-    readonly property bool settled: Math.abs(body.width - targetWidth) < 1.5 && Math.abs(body.height - targetHeight) < 1.5
+    readonly property bool settled: Math.abs(body.width - targetWidth) < 1.5 && Math.abs(body.height - body.cut - targetHeight) < 1.5
     readonly property bool reduceMotion: Kirigami.Units.longDuration < 2
     readonly property bool glass: glassStyle > 0 && wallpaper.length > 0
     readonly property bool tinted: tint.a > 0.01
@@ -67,19 +71,22 @@ Item {
     // ---------- body: veil, wash, sheen, rim, content ----------
     Rectangle {
         id: body
+        readonly property real cut: shape.notch ? Math.min(shape.targetRadius, shape.targetHeight / 2, shape.targetWidth / 2) : 0
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
+        anchors.topMargin: -cut
         width: shape.targetWidth
-        height: shape.targetHeight
-        radius: Math.min(shape.targetRadius, height / 2, width / 2)
+        height: shape.targetHeight + cut
+        radius: Math.min(shape.targetRadius, (height - cut) / 2, width / 2)
         opacity: shape.mode === "hidden" ? 0 : 1
         clip: true
         antialiasing: true
         // Veil: solid white, or a milky layer over the glass.
         color: !shape.glass ? Look.island
+             : Look.liquid ? Look.alpha(Look.island, Look.liquidVeil)
              : shape.glassStyle === 1 ? Look.alpha(Look.island, Look.veil(0.30)) : Look.alpha(Look.island, Look.veil(0.16))
         border.width: 1
-        border.color: shape.glass ? Look.alpha(Look.text, 0.10) : Look.hairline
+        border.color: Look.liquid ? Qt.rgba(1, 1, 1, 0.10) : shape.glass ? Look.alpha(Look.text, 0.10) : Look.hairline
 
         // Isle: stiffness 155 / damping 18 → about 3.5 % overshoot, settled in ~0.55 s.
         Behavior on width {
@@ -105,6 +112,13 @@ Item {
                 GradientStop { position: 0.55; color: Qt.rgba(shape.tint.r, shape.tint.g, shape.tint.b, 0.08) }
                 GradientStop { position: 1.0; color: "transparent" }
             }
+        }
+        // Prism Glass: slow spectral ribbons in the glass.
+        SpectrumRibbons {
+            anchors.fill: parent
+            visible: Look.prism && shape.mode === "expanded"
+            opacity: 0.85
+            running: visible && !shape.reduceMotion
         }
         // Top sheen (glass catching light).
         Rectangle {
@@ -132,6 +146,7 @@ Item {
         Item {
             id: inner
             anchors.fill: parent
+            anchors.topMargin: body.cut
             // Content: out fast, in after the island has nearly arrived.
             opacity: shape.mode !== "hidden" && shape.settled ? 1 : 0
             Behavior on opacity {
@@ -147,7 +162,15 @@ Item {
     EdgeGlow {
         anchors.fill: body
         radius: body.radius
-        visible: Look.mono && body.opacity > 0.01
+        visible: Look.mono && !Look.halo && body.opacity > 0.01
+        opacity: body.opacity
+        running: visible && !shape.reduceMotion
+    }
+    // Halo Glass: a brighter, refracted lower edge.
+    HaloEdge {
+        anchors.fill: body
+        radius: body.radius
+        visible: Look.halo && body.opacity > 0.01
         opacity: body.opacity
         running: visible && !shape.reduceMotion
     }

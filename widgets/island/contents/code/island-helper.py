@@ -1239,6 +1239,172 @@ def frame_cmd(argv):
     print(json.dumps({"path": p}))
 
 
+# ---- spectrum: start (or find) the little server behind the music tab's live spectrum ----
+def spectrum():
+    import subprocess, time as _t
+    run = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "cb-island-spectrum.port")
+
+    def alive():
+        try:
+            port = int(open(run).read().strip())
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/bands", timeout=0.5).read()
+            return port
+        except Exception:
+            return 0
+    port = alive()
+    if not port:
+        try:
+            os.remove(run)
+        except OSError:
+            pass
+        here = os.path.dirname(os.path.abspath(__file__))
+        subprocess.Popen(["python3", "-I", os.path.join(here, "spectrum.py")], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(30):
+            _t.sleep(0.1)
+            port = alive()
+            if port:
+                break
+    out({"port": port} if port else {"error": "couldn't start the spectrum (needs parec)"})
+
+
+# ---- weather: Open-Meteo (free, no key). Only the place name you typed and its coordinates are sent. ----
+def weather(argv):
+    import time as _t
+    import urllib.parse
+    place = (argv[0] if argv else "").strip()
+    unit = argv[1] if len(argv) > 1 and argv[1] in ("c", "f") else "c"
+    if not place:
+        out({"error": "no place", "needsPlace": True})
+        return
+    os.makedirs(CACHE, exist_ok=True)
+    cfile = os.path.join(CACHE, "weather.json")
+    try:
+        cache = json.load(open(cfile))
+    except Exception:
+        cache = {}
+    key = place.lower() + "|" + unit
+    hit = cache.get("forecast", {})
+    if hit.get("key") == key and _t.time() - hit.get("at", 0) < 900:
+        out(hit["data"])
+        return
+
+    def get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "cb-island/1.0"})
+        with urllib.request.urlopen(req, timeout=12) as r:
+            return json.loads(r.read().decode())
+    geo = cache.get("geo", {})
+    if geo.get("place") != place.lower():
+        m = re.match(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$", place)
+        if m:
+            geo = {"place": place.lower(), "lat": float(m.group(1)), "lon": float(m.group(2)), "name": place}
+        else:
+            name = place.split(",")[0].strip()
+            g = get("https://geocoding-api.open-meteo.com/v1/search?count=5&format=json&name=" + urllib.parse.quote(name))
+            res = g.get("results") or []
+            rest = [x.strip().lower() for x in place.split(",")[1:] if x.strip()]
+            pick = None
+            for r in res:   # "Portland, OR" / "Paris, France": match the rest against region or country
+                hay = " ".join(str(r.get(k, "")) for k in ("admin1", "country", "country_code")).lower()
+                if all(w in hay or w.upper() == str(r.get("country_code", "")) for w in rest):
+                    pick = r
+                    break
+            pick = pick or (res[0] if res else None)
+            if not pick:
+                out({"error": f"couldn't find \"{place}\"", "needsPlace": True})
+                return
+            geo = {"place": place.lower(), "lat": pick["latitude"], "lon": pick["longitude"],
+                   "name": ", ".join(x for x in (pick.get("name"), pick.get("admin1") or pick.get("country")) if x)}
+        cache["geo"] = geo
+    q = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&timezone=auto&forecast_days=7"
+         "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day"
+         "&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
+         "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max"
+         % (geo["lat"], geo["lon"]))
+    if unit == "f":
+        q += "&temperature_unit=fahrenheit&wind_speed_unit=mph"
+    w = get(q)
+    cur, hr, dy = w.get("current", {}), w.get("hourly", {}), w.get("daily", {})
+    now = cur.get("time", "")
+    start = 0
+    for i, t in enumerate(hr.get("time", [])):
+        if t[:13] >= now[:13]:
+            start = i
+            break
+    hours = [{"t": hr["time"][i][11:16], "temp": round(hr["temperature_2m"][i]), "code": hr["weather_code"][i],
+              "pop": hr["precipitation_probability"][i] or 0, "day": hr["is_day"][i]}
+             for i in range(start, min(start + 12, len(hr.get("time", []))))]
+    days = [{"date": dy["time"][i], "code": dy["weather_code"][i], "max": round(dy["temperature_2m_max"][i]),
+             "min": round(dy["temperature_2m_min"][i]), "pop": dy["precipitation_probability_max"][i] or 0}
+            for i in range(len(dy.get("time", [])))]
+    data = {"place": geo["name"], "unit": unit,
+            "temp": round(cur.get("temperature_2m", 0)), "feels": round(cur.get("apparent_temperature", 0)),
+            "humidity": cur.get("relative_humidity_2m", 0), "wind": round(cur.get("wind_speed_10m", 0)),
+            "windUnit": "mph" if unit == "f" else "km/h", "code": cur.get("weather_code", 0), "day": cur.get("is_day", 1),
+            "sunrise": (dy.get("sunrise") or [""])[0][11:16], "sunset": (dy.get("sunset") or [""])[0][11:16],
+            "hours": hours, "days": days}
+    cache["forecast"] = {"key": key, "at": _t.time(), "data": data}
+    try:
+        tmp = cfile + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(cache, f)
+        os.replace(tmp, cfile)
+    except OSError:
+        pass
+    out(data)
+
+
+# ---- claude-hook: answer Claude Code's permission prompts from the island (a PermissionRequest hook) ----
+def claude_hook(argv):
+    act = argv[0] if argv else "status"
+    wait = argv[1] if len(argv) > 1 and argv[1].isdigit() else "60"
+    path = os.path.join(HOME, ".claude", "settings.json")
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "claude-approve.py")
+    try:
+        with open(path) as f:
+            cfg = json.load(f)
+    except FileNotFoundError:
+        cfg = {}
+    except Exception as e:
+        out({"error": f"couldn't read {path}: {e}"})
+        return
+    hooks = cfg.get("hooks") if isinstance(cfg.get("hooks"), dict) else {}
+    groups = hooks.get("PermissionRequest") if isinstance(hooks.get("PermissionRequest"), list) else []
+
+    def ours(g):
+        return any("claude-approve.py" in str(h.get("command", "")) for h in (g.get("hooks") or []) if isinstance(h, dict))
+    on = any(ours(g) for g in groups if isinstance(g, dict))
+    if act == "status":
+        out({"on": on})
+        return
+    if act not in ("on", "off"):
+        out({"error": "usage: claude-hook status|on|off [WAIT]"})
+        return
+    keep = [g for g in groups if not (isinstance(g, dict) and ours(g))]
+    if act == "on":
+        keep.append({"hooks": [{"type": "command", "timeout": int(wait) + 30,
+                                "command": "python3 -I '%s' %s" % (script.replace("'", "'\\''"), wait)}]})
+    if keep:
+        hooks["PermissionRequest"] = keep
+    else:
+        hooks.pop("PermissionRequest", None)
+    if hooks:
+        cfg["hooks"] = hooks
+    else:
+        cfg.pop("hooks", None)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bak = path + ".before-cb-island"
+    if os.path.exists(path) and not os.path.exists(bak):
+        import shutil
+        shutil.copy2(path, bak)      # one-time backup of your settings, before the island first touched them
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(cfg, f, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)
+    out({"on": act == "on"})
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
@@ -1274,6 +1440,12 @@ if __name__ == "__main__":
             panel_align(sys.argv[2:])
         elif cmd == "move-screen":
             move_screen(sys.argv[2:])
+        elif cmd == "claude-hook":
+            claude_hook(sys.argv[2:])
+        elif cmd == "weather":
+            weather(sys.argv[2:])
+        elif cmd == "spectrum":
+            spectrum()
         elif cmd == "desktop-icons":
             desktop_icons(sys.argv[2:])
         elif cmd == "frame":

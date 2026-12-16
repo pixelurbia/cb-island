@@ -47,7 +47,18 @@ Item {
     property var recent: []
 
     signal newNotification(string appName, string appIcon, string summary, string body,
-                           int notificationId, string desktopEntry)
+                           int notificationId, string desktopEntry, var actions)
+
+    // A notification's buttons: [{ name, label }] (Plasma's "default" action, a click on the
+    // notification itself, isn't a button).
+    function actionsAt(idx) {
+        let names = notifModel.data(idx, NotificationManager.Notifications.ActionNamesRole) || []
+        let labels = notifModel.data(idx, NotificationManager.Notifications.ActionLabelsRole) || []
+        let a = []
+        for (let i = 0; i < names.length; i++)
+            if (names[i] !== "default" && labels[i]) a.push({ name: names[i], label: labels[i] })
+        return a
+    }
 
     NotificationManager.Notifications {
         id: notifModel
@@ -96,7 +107,8 @@ Item {
                 let summary = notifModel.data(notifModel.index(r, 0), NotificationManager.Notifications.SummaryRole)
                 let body = notifModel.data(notifModel.index(r, 0), NotificationManager.Notifications.BodyRole)
                 let desktopEntry = notifModel.data(notifModel.index(r, 0), NotificationManager.Notifications.DesktopEntryRole)
-                adapter.newNotification(appName, appIcon, summary, body, id, desktopEntry)
+                adapter.newNotification(appName, appIcon, summary, body, id, desktopEntry,
+                                        adapter.actionsAt(notifModel.index(r, 0)))
             }
         }
 
@@ -130,7 +142,8 @@ Item {
             let body = notifModel.data(idx, NotificationManager.Notifications.BodyRole)
             let desktopEntry = notifModel.data(idx, NotificationManager.Notifications.DesktopEntryRole)
             let created = notifModel.data(idx, NotificationManager.Notifications.CreatedRole)
-            arr.push({ id, appName, appIcon, summary, body, desktopEntry, created })
+            let actions = adapter.actionsAt(idx)
+            arr.push({ id, appName, appIcon, summary, body, desktopEntry, created, actions })
         }
         adapter.recent = arr
     }
@@ -147,6 +160,16 @@ Item {
         let row = adapter.rowForId(id)
         if (row >= 0) {
             notifModel.close(notifModel.index(row, 0))
+        }
+    }
+
+    function has(id) { return adapter.rowForId(id) >= 0 }
+
+    // Press one of a notification's buttons (e.g. Allow / Deny); the notification then closes.
+    function invokeAction(id, name) {
+        let row = adapter.rowForId(id)
+        if (row >= 0) {
+            notifModel.invokeAction(notifModel.index(row, 0), name, NotificationManager.Notifications.Close)
         }
     }
 

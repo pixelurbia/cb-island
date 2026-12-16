@@ -58,10 +58,12 @@ PlasmaCore.Dialog {
     property string mode: "hidden"          // hidden | peek | expanded
     property var peekItem: null             // { kind, title, detail, icon, art, accent, value, status, page }
     property string page: "media"
+    readonly property var peekActions: peekItem && peekItem.actions ? peekItem.actions : []
 
     signal pageRequested(string id)
     signal peekClicked()
     signal peekDismissed()
+    signal peekAction(string name)          // one of an alert's buttons (a notification's actions)
     signal closeRequested()
     signal settingsRequested()
     signal filesDropped(var urls)
@@ -83,6 +85,7 @@ PlasmaCore.Dialog {
             { id: "focus", icon: "chronometer-symbolic", label: "Focus", accent: Look.green },
             { id: "todo", icon: "checkbox-symbolic", label: "Reminders", accent: Look.orange },
             { id: "calendar", icon: "view-calendar-symbolic", label: "Calendar", accent: Look.red },
+            { id: "weather", icon: "weather-few-clouds-symbolic", label: "Weather", accent: Look.teal },
             { id: "system", icon: "speedometer-symbolic", label: "System", accent: Look.indigo },
             { id: "controls", icon: "configure-symbolic", label: "Controls", accent: Look.blue },
             { id: "clipboard", icon: "edit-paste-symbolic", label: "Clipboard", accent: Look.teal },
@@ -131,7 +134,7 @@ PlasmaCore.Dialog {
         property string frameMode: "peek"
         width: (frameMode === "expanded" ? shape.fullWidth : shape.peekWidth) + 48
         // Grows at once, shrinks with the body so the spring isn't cut off.
-        height: (frameMode === "expanded" ? Math.max(shape.fullHeight, shape.bodyHeight) : shape.peekHeight) + 40
+        height: (frameMode === "expanded" ? Math.max(shape.fullHeight, shape.bodyHeight) : shape.peekHeight) + (shape.notch ? 32 : 40)
         Connections {
             target: win
             function onModeChanged() { if (win.mode !== "hidden") content.frameMode = win.mode }
@@ -218,14 +221,19 @@ PlasmaCore.Dialog {
         IslandShape {
             id: shape
             anchors.fill: parent
-            anchors.topMargin: 8
+            // Notch: the island hangs straight from the top edge (no gap), as if it grows out of the notch.
+            notch: Plasmoid.configuration.pillStyle === 1 && win.location === PlasmaCore.Types.TopEdge
+            anchors.topMargin: notch ? 0 : 8
             mode: win.mode
             // Each tab's own height (drag the handle at the bottom; remembered in the settings).
-            fullHeight: win.dockOnly ? 46 : win.dragHeight > 0 ? win.dragHeight : win.heightFor(win.page)
+            fullHeight: win.dockOnly ? 46 : win.dragHeight > 0 ? win.dragHeight : win.heightFor(win.page) + (Look.halo ? 16 : 0)
             instant: win.dragHeight > 0
             pillWidth: Math.max(40, Plasmoid.configuration.pillWidth)
             pillHeight: Math.max(20, Plasmoid.configuration.pillHeight)
-            glassStyle: Plasmoid.configuration.glassStyle
+            glassStyle: Look.liquid ? 1 : Plasmoid.configuration.glassStyle
+            peekWidth: win.peekActions.length ? 600 : 380
+            // Your width, but never so narrow that the tabs run into the clock (the open tab's name grows).
+            fullWidth: Math.max(520, Plasmoid.configuration.islandWidth, tabBar.width + statusRow.width + 56)
             wallpaper: win.wallpaper
             tint: win.tint
 
@@ -329,6 +337,21 @@ PlasmaCore.Dialog {
                         Layout.preferredWidth: 38
                         horizontalAlignment: Text.AlignRight
                     }
+                    // A notification's buttons (Allow / Deny…), the first one filled.
+                    Row {
+                        visible: win.peekActions.length > 0
+                        spacing: 6
+                        Repeater {
+                            model: win.peekActions.slice(0, 3)
+                            PillButton {
+                                required property var modelData
+                                required property int index
+                                text: modelData.label
+                                primary: index === 0
+                                onClicked: win.peekAction(modelData.name)
+                            }
+                        }
+                    }
                     Rectangle {
                         visible: !!(win.peekItem && win.peekItem.status)
                         Layout.preferredHeight: 22
@@ -359,6 +382,7 @@ PlasmaCore.Dialog {
                     height: 30
 
                     TabBar {
+                        id: tabBar
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         model: win.tabs
@@ -368,6 +392,7 @@ PlasmaCore.Dialog {
                     }
 
                     Row {
+                        id: statusRow
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 10
@@ -420,6 +445,12 @@ PlasmaCore.Dialog {
                                 onTriggered: headerClock.now = new Date()
                             }
                         }
+                        Rectangle {   // Halo Glass: a small status light by the clock
+                            visible: Look.halo
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 6; height: 6; radius: 3
+                            color: win.media !== null && win.media.playing ? "#ff9ec4" : "#9fd2ff"
+                        }
                         IconButton {   // the widget's settings
                             anchors.verticalCenter: parent.verticalCenter
                             size: 24; iconSize: 14
@@ -430,22 +461,55 @@ PlasmaCore.Dialog {
                     }
                 }
 
-                // Themes draw a hairline under the header, edge to edge.
+                // Themes draw a hairline under the header, edge to edge (not the glass themes).
                 Rectangle {
-                    visible: Look.mono && !win.dockOnly
+                    visible: Look.mono && !Look.liquid && !win.dockOnly
                     anchors.left: parent.left; anchors.right: parent.right
                     anchors.top: header.bottom; anchors.topMargin: 5
                     height: 1
                     color: Look.alpha(Look.text, Look.light ? 0.08 : 0.10)
                 }
 
+                // Halo Glass: the page sits in a recessed well, darker than the glass, with a lit lower lip.
+                Rectangle {
+                    visible: Look.halo && !win.dockOnly
+                    anchors.top: header.bottom; anchors.topMargin: 6
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    anchors.leftMargin: 9; anchors.rightMargin: 9; anchors.bottomMargin: 15
+                    radius: Math.max(8, Look.radiusIsland - 10)
+                    color: Qt.rgba(0.02, 0.04, 0.10, 0.30)
+                    border.width: 1
+                    border.color: Qt.rgba(1, 1, 1, 0.07)
+                    Rectangle {   // inner shadow along the top edge
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                        anchors.margins: 1
+                        height: 10
+                        radius: parent.radius
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.22) }
+                            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0) }
+                        }
+                    }
+                    Rectangle {   // lit lower lip
+                        anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter
+                        width: parent.width - 2 * parent.radius; height: 1
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
+                            GradientStop { position: 0.5; color: Qt.rgba(0.85, 0.92, 1, 0.22) }
+                            GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+                        }
+                    }
+                }
+
                 // Page area, with Isle's sideways slide + fade on tab change.
                 Item {
                     id: pageArea
                     visible: !win.dockOnly
-                    anchors.top: header.bottom; anchors.topMargin: Look.mono ? 14 : 8
+                    anchors.top: header.bottom; anchors.topMargin: Look.halo ? 16 : Look.mono ? 14 : 8
                     anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                    anchors.leftMargin: 20; anchors.rightMargin: 20; anchors.bottomMargin: 18
+                    anchors.leftMargin: Look.halo ? 22 : 20; anchors.rightMargin: Look.halo ? 22 : 20
+                    anchors.bottomMargin: Look.halo ? 24 : 18
                     clip: true
 
                     property int lastIndex: 0
@@ -464,6 +528,7 @@ PlasmaCore.Dialog {
                             case "focus": return win.timer !== null ? focusPage : unavailable
                             case "todo": return todoPage
                             case "calendar": return calendarPage
+                            case "weather": return weatherPage
                             case "system": return win.stats !== null ? systemPage : unavailable
                             case "controls": return controlsPage
                             case "clipboard": return clipboardPage
@@ -525,7 +590,7 @@ PlasmaCore.Dialog {
                             var h = Math.round(startH + mapToGlobal(m.x, m.y).y - startY)
                             win.dragHeight = Math.max(Tabs.MIN_HEIGHT, Math.min(maxH, h))
                         }
-                        onReleased: { win.saveHeight(win.page, win.dragHeight); win.dragHeight = -1 }
+                        onReleased: { win.saveHeight(win.page, win.dragHeight - (Look.halo ? 16 : 0)); win.dragHeight = -1 }
                         onCanceled: win.dragHeight = -1
                         onDoubleClicked: win.saveHeight(win.page, null)
                     }
@@ -543,6 +608,7 @@ PlasmaCore.Dialog {
         Component { id: usagePage; UsagePage { usage: win.usage } }
         Component { id: askPage; AskPage { assistant: win.assistant; island: shape } }
         Component { id: systemPage; SystemPage { stats: win.stats } }
+        Component { id: weatherPage; WeatherPage {} }
         Component { id: controlsPage; ControlsPage {} }
         // Clipboard needs Plasma's clipboard module; if it's missing the tab says so.
         Component { id: clipboardPage; Loader {

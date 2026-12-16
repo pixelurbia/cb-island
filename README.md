@@ -60,12 +60,13 @@ notifications) on the left; animated music bars (or a moon for Do Not Disturb) o
 
 | Tab | What it does |
 |---|---|
-| **Music** | Cover art, title and artist, a scrubber you can drag, previous / play-pause / next, and a volume slider. Works with any MPRIS player (Spotify, browsers, mpv, …). |
+| **Music** | Cover art (with a soft glow from the art behind it), title and artist, a live spectrum of what's playing, a progress bar you can drag (line, wave, bars, dots or glowing capsule), previous / play-pause / next, and a volume slider. Works with any MPRIS player (Spotify, browsers, mpv, …). |
 | **Lyrics** | Synced lyrics that follow the song (optional; off by default, see Privacy). Click a line to jump there. |
 | **Notifications** | Your recent notifications as cards, with Clear All and a Do Not Disturb switch. |
 | **Focus** | A Pomodoro-style timer: work and break lengths, quick 1/5/10/15-minute timers. Alerts when a phase ends. |
 | **Reminders** | A checklist. Type `14:30 Call the bank` to get an alert at that time; anything else becomes a to-do. |
 | **Calendar** | A compact month on the left (dots on days with events); the selected day's events on the right, in their calendar's colour, with a **Join** button for video meetings. The globe button opens the full calendar in your browser (Proton Calendar, or the site of your first calendar link; Settings → Connections → Open in browser to set your own). **+** adds an event to a Proton calendar (with the bridge). Alerts a few minutes before events. |
+| **Weather** | Now (temperature, conditions, high/low, feels-like, humidity, wind), the next 8 hours and the next 6 days. From Open-Meteo (free, no account); set your town in Settings → Connections. |
 | **System** | CPU (with a mini graph), memory, GPU and network. |
 | **Ask** | Prompt Claude Code, another command-line AI, or a local model, and read the answer in the island. Enter sends, Shift+Enter adds a line. With Claude Code the chat is a real session: **Terminal** or **Claude app** continues it there (`claude --resume`). Drag the handle at the bottom to make the tab taller. The terminal button opens a shell (new Konsole tab) in the Ask working folder. |
 | **AI Usage** | Claude Code tokens in the current 5-hour window and the last 7 days, OpenCode replies, and which model your local LM Studio / Ollama server has loaded. |
@@ -76,22 +77,37 @@ New notifications · track changes · focus/break finished · timed reminders ·
 (click to join) · volume changes · Caps Lock · AI usage passing 80 % / 95 % of your budget.
 Alerts are held back while a full-screen app is in front.
 
+Notifications with buttons show them on the alert and in the Notifications tab, and stay until you answer.
+That's how **Claude Code approvals** work: turn on Settings → Connections → Claude Code approvals, and when
+Claude is about to ask "may I use this tool?", the island pops up with **Allow**, **Deny** and **Ask in
+terminal**. Allow is for that one request. No answer within the wait time (60 s by default), or no desktop
+(ssh), and the terminal asks as usual. It's a `PermissionRequest` hook in `~/.claude/settings.json`; the
+island adds it, and removes it when you turn the setting off (your settings are backed up once, to
+`settings.json.before-cb-island`).
+
 ## Settings
 
 Right-click the pill → *Configure CB Island…*
 
 **General:** which alerts to show and for how long, apps to ignore, the first tab, synced lyrics,
 **Show notifications only on the island** (on by default: turns off Plasma's own popups; see below),
-moving Plasma's popups to the top centre.
+moving Plasma's popups to the top centre, and what pointing at the pill does (default: **opens the island**;
+also click only, or a tab dock).
 
 **Appearance:**
 
 | Setting | Default | |
 |---|---|---|
-| Theme | Your own colours | **Pearl Frost** (light), **Dusk Prism** (dark), or Pearl Frost by day and Dusk Prism by night |
+| Theme | Prism Glass | **Pearl Frost** (light), **Dusk Prism** (dark), Pearl Frost by day and Dusk Prism by night, **Prism Glass** or **Halo Glass** (dark liquid glass) |
+| Island width | 760 px | How wide the opened island is. It still grows if the tabs and the clock need more room |
+| Pill style | Notch | **Floating pill**, or **Notch**: joined to the top of the screen, square on top and round below (as tall as the pill height). The island and its alerts then hang straight from it, square on top, as if they grow out of the notch |
+| Pill size | 200 × 35 px | Width and height of the pill (it widens for a playing track or a timer) |
+| Pill text padding | 13 / 13 / 0 / 10 px, 8 px between | Left, right, top and bottom padding for the pill's clock and icons. The text sits in the middle of the room left inside the padding, so more left moves it right and more top moves it down; the pill widens if it must. **Space between items** sets the gap between the clock and its icons |
 | Pill position | Top centre | Top left, centre or right, plus a distance from the edge. The island and its alerts open under the pill; with "Show Plasma notification popups at the top" on, Plasma's popups go to the same side |
-| Island look | Frosted glass | Solid white, frosted glass or clear glass |
+| Island look | Solid white | Solid white, frosted glass or clear glass (the liquid-glass themes always use frosted glass) |
 | Album tint | on | Tints the island with the album art's colour while music plays |
+| Music progress | Wave | Line, wave (moves while playing), bars, dots or glowing capsule |
+| Music tab | glow and spectrum on | A soft glow from the album art behind the cover; a live spectrum of what's playing |
 | Colourful tabs | on | Each tab gets its own accent colour |
 
 **Connections:**
@@ -101,8 +117,10 @@ moving Plasma's popups to the top centre.
 | Proton account | **Show my Proton calendars** reads every Proton calendar through the [bridge](bridge/README.md) (`make install` in `bridge/`, then `pcb install`). **Sign in…** opens a terminal where you type your Proton password into the bridge; the island never sees it. If Proton ends the session, the island asks you to sign in again. |
 | Calendar links | ICS links, one per line. Google, iCloud, Outlook and Nextcloud ICS links work. A Proton share link works without the bridge but leaves some events out (calendar.proton.me → Settings → Calendars → Share → "Share with anyone"). |
 | Alert before events | Minutes before a timed event to alert (0 = off) |
+| Weather | Your town (or `lat, lon`) and units (from your region, °C or °F) |
+| Claude Code approvals | Answer Claude Code's permission prompts from the island, and how long to wait before the terminal asks (see Alerts) |
 | Ask tab: AI client | **Command-line client** (default `claude -p`; also `opencode run`, `gemini -p`, `ollama run <model>` …) or an **OpenAI-compatible server** (URL, model, API token), e.g. LM Studio on `http://localhost:1234/v1` |
-| Ask: Claude may | *Only answer* (default), *Edit files*, or *Act with Claude Code's safety checks* (`--permission-mode auto`). The island can't show permission prompts, so the default can't change anything. |
+| Ask: Claude may | *Only answer* (default), *Edit files*, or *Act with Claude Code's safety checks* (`--permission-mode auto`). With *Only answer* nothing can change. (With Claude Code approvals on, a tool Claude asks for in the Ask tab pops up for your OK too.) |
 | Ask: Claude model | Claude Code's default, Fable, Opus, Sonnet or Haiku (`--model`). |
 | Ask: working folder | Where Claude runs (default: home). The Terminal and Claude app buttons resume the chat there. |
 | AI usage | Show Claude Code / OpenCode / local servers; folders (blank = find automatically); local server addresses and API token; your own 5-hour and weekly token budgets for bars and alerts |
@@ -145,6 +163,12 @@ panel must be **non-floating**: a floating panel only takes clicks where its bac
   addresses. Nothing is sent anywhere.
 - **Ask** sends your prompt to the client you picked. `claude -p` runs Claude Code in your home folder with
   its normal permissions and uses your Claude plan. Prompts are passed as one argument, never through a shell.
+- **Weather** sends only the town you typed (or its coordinates) to Open-Meteo. The last forecast is cached
+  for 15 minutes in `~/.cache/cb-island/`.
+- **Music spectrum** listens to your speakers' output (never the microphone) through `parec`, only while the
+  Music tab is open and playing. The levels stay on your computer (`127.0.0.1`); the little helper quits a few
+  seconds after the tab closes. It may show up as a recording stream in your volume mixer while it runs.
+- **Claude Code approvals** show the tool and its command or file in a desktop notification.
 - **Lyrics** are off by default. When on, the song title, artist, album and length are sent to lrclib.net.
 - API tokens you enter are stored in Plasma's widget settings.
 
@@ -226,9 +250,17 @@ Settings → Appearance → **Theme**:
 - **Pearl Frost** (light): pearl-white island, ink text, a rose → ice-blue glow around the edge.
 - **Dusk Prism** (dark): deep blue-grey island, a glacial-teal → iris-violet glow.
 - **Pearl Frost by day, Dusk Prism by night**: follows your system colours, so it switches with CB Monitor's
-  day/night theme (and `cb-theme auto`).
+  day/night theme.
 
-Both use single-colour tabs and accents, frosted cards and a hairline under the tabs. The colour lives at the
+- **Prism Glass** (dark, liquid glass): smoked glass over your blurred wallpaper with slow spectral ribbons
+  folding through it. Each tab has its own accent (Music rose, Calendar lilac, Reminders amber, Controls
+  glacier…): the open tab, buttons, bars and the glow around the edge all ease to it as you switch tabs.
+- **Halo Glass** (dark, liquid glass): smoked navy glass; pages sit in a recessed well, the open tab is a white
+  chip, and the lower edge catches a brighter ice → iris → champagne light that drifts slowly along it.
+
+The two glass themes always use the frosted wallpaper behind the island (whatever "Island look" says).
+
+Pearl Frost and Dusk Prism use single-colour tabs and accents, frosted cards and a hairline under the tabs. The colour lives at the
 perimeter (on the island and on the pill): a thin rim and a soft glow whose two colours slowly drift across and back, and gently breathe. It stops
 animating when the island is closed, and stays still if animations are turned off in System Settings. The colour
 settings below are kept and used again when you go back to **Your own colours**.
@@ -270,8 +302,23 @@ when asking for help.
 - **Errors:** `journalctl --user -f | grep -i island` while reproducing.
 
 ## Change log
-
 Newest first. Times are local (Pacific).
+
+**2026-12-16**
+- 08:20 — New defaults: Prism Glass theme, notch pill 200 × 35 with 10 px bottom padding, solid island look,
+  pointing at the pill opens the island.
+- 08:05 — Appearance: **pill text padding** (left, right, top, bottom) and **space between items**, for the pill and the notch.
+
+**2026-12-15**
+- 19:24 — Appearance: **pill style**, a floating pill or a **notch** joined to the top edge (the island grows out of it).
+- 19:10 — Two liquid-glass themes, **Prism Glass** (per-tab accents, spectral ribbons) and **Halo Glass**
+  (recessed well, refracted lower edge).
+- 19:10 — Appearance: **island width** (wider by default, 760 px); the island also grows to fit its tabs, so the
+  tabs no longer run into the clock.
+- 19:10 — Music: progress bar styles (line, wave, bars, dots, capsule), album-art glow, live spectrum.
+- 19:10 — New **Weather** tab (Open-Meteo).
+- 19:10 — Notification buttons on alerts and in the Notifications tab; **Claude Code approvals** from the island.
+- 18:30 — Themes: "by day / by night" no longer mentions `cb-theme auto` (removed from CB Monitor).
 
 **2026-12-14**
 - 09:56 — Themes: the drifting colour edge now also goes around the pill.

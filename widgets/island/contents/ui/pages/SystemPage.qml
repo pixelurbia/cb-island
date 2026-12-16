@@ -34,7 +34,7 @@ Item {
                 Layout.fillHeight: true
                 radius: Look.radiusCard
                 color: Look.surface1
-                border.width: Look.glass ? 1 : 0
+                border.width: Look.panes ? 1 : 0
                 border.color: Look.paneEdge
 
                 readonly property real pct: modelData.key === "cpu" ? page.stats.cpu

@@ -164,29 +164,37 @@ PlasmoidItem {
 
     TimerState { id: timerState }
     TodoList { id: todoList }
-    Binding { target: Look; property: "glass"; value: Plasmoid.configuration.glassStyle > 0 && root.wallpaper.length > 0 }
+    Binding { target: Look; property: "glass"; value: root.glassStyle > 0 && root.wallpaper.length > 0 }
+    // The glass themes always show the blurred wallpaper (frosted), whatever "Island look" says.
+    readonly property int glassStyle: Plasmoid.configuration.islandTheme >= 4 ? 1 : Plasmoid.configuration.glassStyle
     // Theme: 1 Pearl Frost, 2 Dusk Prism, 3 = Pearl Frost while the system colours are light, Dusk Prism
-    // while they're dark (follows CB Monitor's day/night switch). 0 = your own colours.
+    // while they're dark (follows CB Monitor's day/night switch). 4 Prism Glass, 5 Halo Glass. 0 = your own colours.
     readonly property bool systemDark: Look.lum(Kirigami.Theme.backgroundColor) < 0.5
     readonly property int themeId: {
         var t = Plasmoid.configuration.islandTheme
-        return t === 3 ? (systemDark ? 2 : 1) : (t === 1 || t === 2 ? t : 0)
+        return t === 3 ? (systemDark ? 2 : 1) : (t === 1 || t === 2 || t === 4 || t === 5 ? t : 0)
     }
     Binding { target: Look; property: "theme"; value: root.themeId }
+    // Prism Glass: each tab has its own accent; it eases across when you switch tabs.
+    property color pageAccent: Look.accentFor(root.page)
+    Behavior on pageAccent { ColorAnimation { duration: 280 } }
+    Binding { target: Look; property: "pageAccent"; value: root.pageAccent }
     // User colours (empty = the default light look), or the theme's.
     Binding { target: Look; property: "island"; value: root.themeId ? Look.palettes[root.themeId][0] : (Plasmoid.configuration.islandColor || "#ffffff") }
     Binding { target: Look; property: "text"; value: root.themeId ? Look.palettes[root.themeId][1] : (Plasmoid.configuration.textColor || "#1c1c1e") }
-    Binding { target: Look; property: "dark"; value: root.themeId ? Look.palettes[root.themeId][2] : (Plasmoid.configuration.accentColor || "#1c1c1e") }
+    Binding { target: Look; property: "dark"; value: root.themeId === 4 ? Look.pageAccent : root.themeId ? Look.palettes[root.themeId][2] : (Plasmoid.configuration.accentColor || "#1c1c1e") }
     Binding { target: Look; property: "radiusIsland"; value: Math.max(0, Plasmoid.configuration.islandRadius) }
     Binding { target: Look; property: "radiusPill"; value: Math.max(0, Plasmoid.configuration.pillRadius) }
     Binding { target: Look; property: "fontScale"; value: Math.max(50, Plasmoid.configuration.textSize) / 100 }
     Binding { target: Look; property: "pillFontScale"; value: Math.max(50, Plasmoid.configuration.pillTextSize) / 100 }
-    Helper { id: helper; Component.onCompleted: { root.syncScreen(); root.syncPanelHeight(); root.syncPanelAlign() } }
+    Helper { id: helper; Component.onCompleted: { root.syncScreen(); root.syncPanelHeight(); root.syncPanelAlign(); root.syncClaudeHook(false) } }
 
     // A taller pill needs a thicker panel: the panel is the pill height + 8 (at least the usual 38).
     function syncPanelHeight() {
         if (!inPanel || panelId < 0) return
-        var want = Math.max(38, Plasmoid.configuration.pillHeight + 8)
+        // A notch is the panel itself: exactly the pill height, joined to the top edge.
+        var want = Plasmoid.configuration.pillStyle === 1 ? Math.max(24, Plasmoid.configuration.pillHeight)
+                                                          : Math.max(38, Plasmoid.configuration.pillHeight + 8)
         helper.run(["panel-height", String(panelId), String(want)], function (r) {})
     }
     // Pill position along the top (Settings → Appearance): the panel's alignment. The gap from the screen
@@ -200,7 +208,17 @@ PlasmoidItem {
     Connections {
         target: Plasmoid.configuration
         function onPillHeightChanged() { root.syncPanelHeight() }
+        function onPillStyleChanged() { root.syncPanelHeight() }
         function onPillAlignChanged() { root.syncPanelAlign() }
+        function onClaudeApprovalsChanged() { root.syncClaudeHook(true) }
+        function onClaudeApprovalWaitChanged() { root.syncClaudeHook(false) }
+    }
+    // Claude Code approvals (Settings → Connections): add or remove the hook in ~/.claude/settings.json.
+    // At start-up it is only refreshed when on (so the island never touches the file unless you asked).
+    function syncClaudeHook(changed) {
+        var on = Plasmoid.configuration.claudeApprovals
+        if (!on && !changed) return
+        helper.run(["claude-hook", on ? "on" : "off", String(Math.max(10, Plasmoid.configuration.claudeApprovalWait))], function (r) {})
     }
     CalendarFeed { id: calendarFeed; helper: helper }
     UsageFeed { id: usageFeed; helper: helper }
@@ -209,10 +227,10 @@ PlasmoidItem {
     // Wallpaper for the glass look (looked up once, then every 10 minutes in case it changes).
     property string wallpaper: ""
     function findWallpaper() {
-        if (Plasmoid.configuration.glassStyle === 0) return
+        if (root.glassStyle === 0) return
         helper.run(["wallpaper"], function (r) { if (r && r.path !== undefined) root.wallpaper = r.path })
     }
-    Timer { interval: 600000; repeat: true; running: Plasmoid.configuration.glassStyle > 0; triggeredOnStart: true; onTriggered: root.findWallpaper() }
+    Timer { interval: 600000; repeat: true; running: root.glassStyle > 0; triggeredOnStart: true; onTriggered: root.findWallpaper() }
 
     Loader { id: volumeLoader; source: "adapters/VolumeAdapter.qml" }
     readonly property var volume: volumeLoader.status === Loader.Ready ? volumeLoader.item : null
@@ -251,19 +269,29 @@ PlasmoidItem {
         target: root.notify
         ignoreUnknownSignals: true
 
-        function onNewNotification(appName, appIcon, summary, body, notificationId, desktopEntry) {
-            if (Plasmoid.configuration.peekNotifications
+        function onNewNotification(appName, appIcon, summary, body, notificationId, desktopEntry, actions) {
+            // Notifications with buttons (like a Claude Code approval) always pop up and stay until answered.
+            var asks = actions && actions.length > 0
+            if ((Plasmoid.configuration.peekNotifications || asks)
                     && Plasmoid.configuration.ignoredApps.indexOf(desktopEntry) < 0) {
                 peekQueue.push({
                     kind: "notification",
-                    priority: 2,
+                    priority: asks ? 1 : 2,
                     title: Look.plain(summary) || appName,
                     detail: summary ? (Look.plain(body) || appName) : Look.plain(body),
                     icon: appIcon,
-                    ttlMs: Plasmoid.configuration.peekDurationMs,
+                    notificationId: notificationId,
+                    actions: asks ? actions : [],
+                    ttlMs: asks ? 0 : Plasmoid.configuration.peekDurationMs,
                     page: "notifications"
                 })
             }
+        }
+        // A notification that was answered or closed elsewhere takes its alert with it.
+        function onRecentChanged() {
+            var c = peekQueue.current
+            if (c && c.notificationId && c.actions && c.actions.length && !root.notify.has(c.notificationId))
+                peekQueue.dismiss()
         }
     }
 
@@ -416,7 +444,7 @@ PlasmoidItem {
         media: root.media
         notify: root.notify
         timer: timerState
-        glassStyle: Plasmoid.configuration.glassStyle
+        glassStyle: root.glassStyle
         Component.onCompleted: { islandWindow.visualParent = pill; peekWindow.visualParent = pill }
     }
 
@@ -436,7 +464,7 @@ PlasmoidItem {
             media: root.media
             notify: root.notify
             timer: timerState
-            glassStyle: Plasmoid.configuration.glassStyle
+            glassStyle: root.glassStyle
             Component.onCompleted: if (!root.inPanel) { islandWindow.visualParent = testPill; peekWindow.visualParent = testPill }
         }
     }
@@ -494,6 +522,11 @@ PlasmoidItem {
         visible: root.islandState === "peek" || peekHide.running
 
         onPeekDismissed: peekQueue.dismiss()
+        onPeekAction: function (name) {
+            var c = peekQueue.current
+            if (c && c.notificationId) root.notify.invokeAction(c.notificationId, name)
+            peekQueue.dismiss()
+        }
 
         onPeekClicked: {
             if (peekQueue.current && peekQueue.current.signIn) {   // Proton session ended: clicking signs in

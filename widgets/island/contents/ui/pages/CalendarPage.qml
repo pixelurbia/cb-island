@@ -302,7 +302,7 @@ Item {
                     Layout.preferredHeight: 32
                     radius: 10
                     color: Look.surface1
-                    border.width: Look.glass ? 1 : 0
+                    border.width: Look.panes ? 1 : 0
                     border.color: Look.paneEdge
                     QQC2.TextField {
                         id: addTitle
@@ -466,7 +466,7 @@ Item {
                     height: 38
                     radius: 10
                     color: Look.surface1
-                    border.width: Look.glass ? 1 : 0
+                    border.width: Look.panes ? 1 : 0
                     border.color: Look.paneEdge
                     Rectangle {   // calendar colour bar
                         anchors.left: parent.left; anchors.leftMargin: 7
@@ -523,7 +523,7 @@ Item {
                 Layout.preferredHeight: 32
                 radius: 16
                 color: Look.surface1
-                border.width: quickField.activeFocus ? 1 : (Look.glass ? 1 : 0)
+                border.width: quickField.activeFocus ? 1 : (Look.panes ? 1 : 0)
                 border.color: quickField.activeFocus ? Look.brand : Look.paneEdge
                 readonly property var cal: page.hasFeed ? page.feed.writableCalendars[page.addCal] : null
 

@@ -13,7 +13,7 @@ ISLAND_ID="org.cbmonitor.island"
 PANEL_ID="org.cbmonitor.islandpanel"
 STATE_DIR="$HOME/.config/cb-monitor"          # shared with the CB Monitor theme and the widget
 SCREEN_PREF="$STATE_DIR/island-screen"
-HEIGHT=38
+HEIGHT=35
 SAVED="$STATE_DIR/island-settings.json"       # the widget's settings, kept across off/on
 
 # Plasma forgets a widget's settings when its panel is removed, so `off` saves them and `on` puts them back.

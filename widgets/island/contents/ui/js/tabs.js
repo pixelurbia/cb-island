@@ -10,6 +10,7 @@ var ALL = [
     { id: "focus", label: "Focus", icon: "chronometer-symbolic" },
     { id: "todo", label: "Reminders", icon: "checkbox-symbolic" },
     { id: "calendar", label: "Calendar", icon: "view-calendar-symbolic" },
+    { id: "weather", label: "Weather", icon: "weather-few-clouds-symbolic" },
     { id: "system", label: "System", icon: "speedometer-symbolic" },
     { id: "controls", label: "Controls", icon: "configure-symbolic" },
     { id: "clipboard", label: "Clipboard", icon: "edit-paste-symbolic" },

@@ -24,6 +24,7 @@ ContainmentItem {
         return fallback
     }
     readonly property int pillAlign: islandSetting("pillAlign", 1)
+    readonly property bool notch: !vertical && islandSetting("pillStyle", 1) === 1    // pill joined to the top edge
     readonly property int edgeGap: vertical ? 0 : Math.max(0, Math.min(2000, islandSetting("pillEdgeGap", 0)))
     // Plasma ignores offsets on a "fit content" panel, so the gap is transparent, click-through padding here.
     readonly property int gapLeft: pillAlign === 0 ? edgeGap : 0
@@ -65,7 +66,7 @@ ContainmentItem {
 
     // The pill is min(thickness - 6, 30) tall, centred: work out the blur shape from that.
     readonly property int thickness: root.vertical ? root.width : root.height
-    readonly property int pillHeight: Math.min(thickness - 6, pillHeightSetting)
+    readonly property int pillHeight: notch ? thickness : Math.min(thickness - 6, pillHeightSetting)
     // The pill's height setting lives on the CB Island widget (Settings → Appearance → Pill size).
     readonly property int pillHeightSetting: {
         var a = root.Plasmoid.applets
@@ -90,6 +91,7 @@ ContainmentItem {
     readonly property string frameCmd: thickness > 0
         ? "python3 -I '" + Qt.resolvedUrl("../code/frame.py").toString().replace("file://", "") + "' "
           + Math.max(1, pillCorner) + " " + pillInset + " " + gapRight + " " + (thickness - pillHeight - pillInset) + " " + gapLeft
+          + (notch ? " square-top" : "")
         : ""
     onFrameCmdChanged: if (frameCmd.length) frameSource.connectSource(frameCmd)
     P5Support.DataSource {

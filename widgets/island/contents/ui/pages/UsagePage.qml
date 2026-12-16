@@ -40,7 +40,7 @@ Item {
             Layout.preferredWidth: 3
             radius: Look.radiusCard
             color: Look.surface1
-            border.width: Look.glass ? 1 : 0
+            border.width: Look.panes ? 1 : 0
             border.color: Look.paneEdge
             visible: page.showClaude
 
@@ -131,7 +131,7 @@ Item {
             Layout.preferredWidth: 2
             radius: Look.radiusCard
             color: Look.surface1
-            border.width: Look.glass ? 1 : 0
+            border.width: Look.panes ? 1 : 0
             border.color: Look.paneEdge
             visible: page.showOpen || page.showLocal
 
