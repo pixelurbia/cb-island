@@ -193,6 +193,8 @@ PlasmoidItem {
     // own panel at the top (once; already at the top, it just remembers that).
     // Waits a few seconds so Plasma has placed the widget; the helper then asks Plasma where it really is.
     function firstRun() {
+        // Installed from a file, an upgrade also updates the panel layout and cb-island-panel (no-op otherwise).
+        if (Plasmoid.pluginName === "org.cbmonitor.island") helper.run(["refresh"], function (r) {})
         if (Plasmoid.configuration.setupDone || Plasmoid.pluginName !== "org.cbmonitor.island") return
         firstRunTimer.start()
     }

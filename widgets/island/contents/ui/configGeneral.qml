@@ -9,10 +9,15 @@ KCMUtils.SimpleKCM {
     id: page
     property int cfg_islandScreen
     property var screenList: []
+    property var extras: null           // island-helper.py extras-status
+    property bool installing: false
+    property string extrasNote: ""
+    function checkExtras() { helper.run(["extras-status"], function (r) { page.extras = r && !r.error ? r : ({ pcb: false, panelCmd: false, diagnose: false }) }) }
 
     // Screens as Plasma numbers them, named from Qt's list by matching position.
     Helper { id: helper }
-    Component.onCompleted: helper.run(["screens"], function (r) {
+    Component.onCompleted: { checkExtras(); loadScreens() }
+    function loadScreens() { helper.run(["screens"], function (r) {
         if (!r || !r.screens) return
         var qs = Qt.application.screens, list = []
         for (var i = 0; i < r.screens.length; i++) {
@@ -23,7 +28,7 @@ KCMUtils.SimpleKCM {
                         text: i18n("Screen %1", s.id) + (s.primary ? " (" + i18n("primary") + ")" : "") + (name ? " · " + name : "") + " · " + s.w + "×" + s.h })
         }
         page.screenList = list
-    })
+    }) }
     property alias cfg_peekNotifications: peekNotifications.checked
     property alias cfg_notificationButtons: notificationButtons.checked
     property alias cfg_peekTrackChange: peekTrackChange.checked
@@ -174,6 +179,81 @@ KCMUtils.SimpleKCM {
                 cfg_ignoredApps = text.split(",").map(s => s.trim()).filter(s => s.length);
             }
             Kirigami.FormData.label: i18n("Ignored apps")
+        }
+
+        // ---------------- Extras: what a .plasmoid file doesn't carry ----------------
+        Item {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18n("Extras")
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("Installed from a file or the KDE Store, the island leaves out a few optional parts. Each one installs with one click.")
+        }
+        RowLayout {
+            Kirigami.FormData.label: i18n("Proton calendar bridge:")
+            spacing: Kirigami.Units.smallSpacing
+            QQC2.Label {
+                text: !page.extras ? i18n("Checking…")
+                    : page.extras.pcb ? "✓ " + i18n("Installed") + (page.extras.pcbVersion ? " (" + page.extras.pcbVersion + ")" : "")
+                    : i18n("Not installed")
+            }
+            QQC2.Button {
+                visible: page.extras !== null && !page.extras.pcb
+                enabled: !page.installing
+                text: page.installing ? i18n("Installing…") : i18n("Install")
+                icon.name: "download"
+                onClicked: {
+                    page.installing = true
+                    page.extrasNote = i18n("Downloading the bridge from GitHub (about 25 MB)…")
+                    helper.run(["bridge-install"], function (r) {
+                        page.installing = false
+                        page.extrasNote = !r || r.error ? "✗ " + (r ? r.error : i18n("no answer"))
+                            : r.note ? "⚠ " + r.note
+                            : "✓ " + i18n("Installed. Next: Connections → Proton Calendar → Sign in…")
+                        page.checkExtras()
+                    })
+                }
+            }
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("Only needed for Proton calendars (ICS links work without it). Downloads the bridge made for this version from the CB Island releases on GitHub, checks it against the release's checksums, and puts it in ~/.local/bin/pcb. You sign in to Proton yourself afterwards; the island never sees your password.")
+        }
+        RowLayout {
+            Kirigami.FormData.label: i18n("Top panel command:")
+            QQC2.Label {
+                text: !page.extras ? "" : page.extras.panelCmd
+                      ? "✓ cb-island-panel"
+                      : i18n("Not installed (it's added the first time the island sets itself up)")
+            }
+        }
+        QQC2.Button {
+            Kirigami.FormData.label: i18n("Something wrong?")
+            text: i18n("Run a system check…")
+            icon.name: "tools-report-bug"
+            enabled: page.extras !== null && page.extras.diagnose
+            onClicked: helper.run(["diagnose"], function (r) {
+                page.extrasNote = r && r.error ? "✗ " + r.error : i18n("The check is running in a terminal window.")
+            })
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: page.extras && !page.extras.diagnose
+                  ? i18n("Installed with install.sh: run ./diagnose.sh in the cb-island folder instead.")
+                  : i18n("Opens a terminal that checks what the island needs (Plasma, Python, the panel) and says what's missing.")
+        }
+        QQC2.Label {
+            visible: page.extrasNote.length > 0
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+            wrapMode: Text.Wrap
+            text: page.extrasNote
         }
     }
 }

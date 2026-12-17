@@ -9,6 +9,10 @@
                                         -> events from the Proton bridge and/or ICS links
   island-helper.py bridge-status|bridge-login|bridge-logout|bridge-start
                                         -> the Proton bridge (pcb): state, sign in (in a terminal), out, start
+  island-helper.py bridge-install     -> download this version's pcb from GitHub (checked against SHA256SUMS)
+  island-helper.py sysinfo cpu|ram|gpu|net
+                                        -> details and top apps for the System tab
+  island-helper.py refresh|extras-status|diagnose
   island-helper.py bridge-add --calendar HREF --title T --start ISO [--end ISO] [--all-day 1] [--location L] [--notes N]
 
 Only the standard library is used. Nothing is written except a small cache in ~/.cache/cb-island/.
@@ -1415,6 +1419,492 @@ def claude_hook(argv):
     out({"on": act == "on"})
 
 
+
+# ---------------------------------------------------------------- the parts outside the widget
+# A .plasmoid file carries the panel layout (contents/panel), panel.sh and diagnose.sh (contents/code).
+# `refresh` runs each time the island starts, so upgrading from a file also updates the panel layout and the
+# cb-island-panel command. Installed with install.sh there's nothing bundled, and this changes nothing.
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = "pixelurbia/cb-island"
+
+
+def pkg_version(meta):
+    try:
+        with open(meta) as f:
+            return json.load(f)["KPlugin"].get("Version", "")
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def refresh_parts():
+    """Installs/upgrades the bundled panel layout and ~/.local/bin/cb-island-panel when they differ.
+    Returns the panel.sh to use, or None."""
+    import subprocess
+    panel_pkg = os.path.join(HERE, "..", "panel")
+    if os.path.isfile(os.path.join(panel_pkg, "metadata.json")):
+        have = pkg_version(os.path.join(HOME, ".local/share/plasma/plasmoids/org.cbmonitor.islandpanel/metadata.json"))
+        want = pkg_version(os.path.join(panel_pkg, "metadata.json"))
+        if have != want:
+            mode = "--install" if have is None else "--upgrade"
+            try:
+                subprocess.run(["kpackagetool6", "--type", "Plasma/Applet", mode, panel_pkg],
+                               capture_output=True, timeout=30)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+    cmd = os.path.join(HOME, ".local/bin/cb-island-panel")
+    bundled = os.path.join(HERE, "panel.sh")
+    if os.path.isfile(bundled):
+        try:
+            with open(bundled) as a:
+                text = a.read()
+            try:
+                with open(cmd) as b:
+                    same = b.read() == text
+            except OSError:
+                same = False
+            if not same:
+                os.makedirs(os.path.dirname(cmd), exist_ok=True)
+                with open(cmd + ".tmp", "w") as b:
+                    b.write(text)
+                os.chmod(cmd + ".tmp", 0o755)
+                os.replace(cmd + ".tmp", cmd)
+        except OSError:
+            pass
+        return bundled
+    return cmd if os.path.isfile(cmd) else None
+
+
+def refresh():
+    refresh_parts()
+    out({"ok": True})
+
+
+def extras_status():
+    """What's installed besides the widget: the bridge, the cb-island-panel command, diagnose.sh."""
+    pcb_exe = find_exe("pcb")
+    ver = ""
+    if pcb_exe:
+        try:
+            ver = (pcb("version", timeout=10) or {}).get("version", "")
+        except BridgeError:
+            pass
+    out({"pcb": bool(pcb_exe), "pcbPath": pcb_exe or "", "pcbVersion": ver,
+         "panelCmd": os.path.isfile(os.path.join(HOME, ".local/bin/cb-island-panel")),
+         "diagnose": os.path.isfile(os.path.join(HERE, "diagnose.sh")) or bool(find_exe("cb-island-diagnose")),
+         "version": pkg_version(os.path.join(HERE, "..", "..", "metadata.json")) or ""})
+
+
+def diagnose():
+    """Opens a terminal running diagnose.sh (bundled in the .plasmoid file)."""
+    import shlex
+    script = os.path.join(HERE, "diagnose.sh")
+    if not os.path.isfile(script):
+        return out({"error": "diagnose.sh isn't in this package: run it from the cb-island folder"})
+    run = (f"bash {shlex.quote(script)}; echo; "
+           "read -r -p 'Done. Copy anything useful from above, then press Enter to close. ' _")
+    return terminal(["--folder", HOME], inner=["sh", "-c", run])
+
+
+def bridge_install():
+    """Downloads the Proton bridge (pcb) built for this version from the GitHub release, checks it against the
+    release's SHA256SUMS, installs it to ~/.local/bin/pcb and starts its service. Never asks for a password."""
+    import hashlib
+    import platform
+    import subprocess
+    arch = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(platform.machine().lower())
+    if not arch:
+        return out({"error": f"no bridge build for {platform.machine()}: build it from the cb-island folder (make install in bridge/)"})
+    name = f"pcb-linux-{arch}"
+    ver = pkg_version(os.path.join(HERE, "..", "..", "metadata.json")) or ""
+    bases = ([f"https://github.com/{REPO}/releases/download/v{ver}/"] if ver else []) + \
+            [f"https://github.com/{REPO}/releases/latest/download/"]
+
+    def get(url, limit):
+        req = urllib.request.Request(url, headers={"User-Agent": "cb-island"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = r.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("download too big")
+        return data
+
+    last = "no release found"
+    for base in bases:
+        try:
+            sums = get(base + "SHA256SUMS", 64 * 1024).decode("utf-8", "replace")
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            last = f"couldn't fetch the checksums ({e})"
+            continue
+        want = None
+        for line in sums.splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[1].lstrip("*") == name and re.fullmatch(r"[0-9a-f]{64}", parts[0]):
+                want = parts[0]
+        if not want:
+            last = f"this release has no {name}"
+            continue
+        try:
+            data = get(base + name, 200 * 1024 * 1024)
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            last = f"download failed ({e})"
+            continue
+        if hashlib.sha256(data).hexdigest() != want:
+            return out({"error": "the download didn't match its checksum; nothing was installed"})
+        dest = os.path.join(HOME, ".local/bin/pcb")
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest + ".tmp", "wb") as f:
+            f.write(data)
+        os.chmod(dest + ".tmp", 0o755)
+        os.replace(dest + ".tmp", dest)
+        try:
+            pcb("install", timeout=60)       # its systemd user service (pcb serve)
+        except BridgeError as e:
+            return out({"ok": True, "path": dest, "note": f"installed, but the service didn't start: {e}"})
+        return out({"ok": True, "path": dest, "from": base})
+    out({"error": last})
+
+
+# ---------------------------------------------------------------- system details (System tab)
+# sysinfo cpu|ram|gpu|net: two snapshots half a second apart, so the numbers are "right now".
+def _read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return default
+
+
+def _procs():
+    """{pid: (name, cpu_ticks, rss_bytes)} for every process we can see."""
+    page = os.sysconf("SC_PAGE_SIZE")
+    res = {}
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        st = _read(f"/proc/{d}/stat")
+        if not st:
+            continue
+        r = st.rfind(")")
+        name = st[st.find("(") + 1:r]
+        f = st[r + 2:].split()
+        try:
+            ticks = int(f[11]) + int(f[12])
+            rss = int(f[21]) * page
+        except (IndexError, ValueError):
+            continue
+        res[int(d)] = (name, ticks, rss)
+    return res
+
+
+_INTERP = {"python", "python3", "bash", "sh", "node", "java", "perl", "ruby", "env", "wine", "wine64",
+           "wine64-preloader", "wine-preloader", "bwrap", "flatpak", "electron", "zypak-helper"}
+
+
+def _app_name(pid, comm):
+    """A friendlier name than the 15-character comm: the program from the command line (Firefox's
+    "Isolated Web Co" helpers count as firefox, Windows games under Proton by their .exe)."""
+    cmd = _read(f"/proc/{pid}/cmdline").split("\0")[0].strip()
+    if not cmd:
+        return comm
+    if "\\" in cmd or re.match(r"^[A-Za-z]:", cmd):
+        base = re.split(r"[\\/]", cmd)[-1]
+    else:
+        if " " in cmd and not os.path.exists(cmd):
+            cmd = cmd.split(" ")[0]
+        base = os.path.basename(cmd)
+    if base.lower().endswith(".exe"):
+        base = base[:-4]
+    if base.endswith("-bin"):
+        base = base[:-4]
+    if not base or base in _INTERP or base == "exe" or re.fullmatch(r"python3?(\.\d+)?", base):
+        return comm
+    return base
+
+
+def _group(rows, key, top=8):
+    """Sum rows by app name; [{name, count, value}] largest first."""
+    g = {}
+    for name, v in rows:
+        e = g.setdefault(name, [0, 0])
+        e[0] += 1
+        e[1] += v
+    out_ = [{"name": n, "count": c, key: v} for n, (c, v) in g.items()]
+    out_.sort(key=lambda e: -e[key])
+    return out_[:top]
+
+
+def _cpu_times():
+    res = []
+    for line in _read("/proc/stat").splitlines():
+        if not line.startswith("cpu"):
+            break
+        v = [int(x) for x in line.split()[1:]]
+        idle = v[3] + (v[4] if len(v) > 4 else 0)
+        res.append((sum(v[:8]), idle))
+    return res
+
+
+def _hwmon(names):
+    for h in glob.glob("/sys/class/hwmon/hwmon*"):
+        if _read(h + "/name").strip() in names:
+            return h
+    return None
+
+
+def sys_cpu():
+    import time
+    ncpu = os.cpu_count() or 1
+    hz = os.sysconf("SC_CLK_TCK")
+    a, ta, t0 = _procs(), _cpu_times(), time.monotonic()
+    time.sleep(0.5)
+    b, tb, t1 = _procs(), _cpu_times(), time.monotonic()
+    dt_ = max(0.05, t1 - t0)
+    cores = []
+    for (s0, i0), (s1, i1) in zip(ta, tb):
+        d = s1 - s0
+        cores.append(round(100 * (d - (i1 - i0)) / d, 1) if d > 0 else 0)
+    rows = []
+    for pid, (name, ticks, _) in b.items():
+        if pid in a:
+            pct = 100 * (ticks - a[pid][1]) / hz / dt_ / ncpu
+            if pct > 0.05:
+                rows.append((_app_name(pid, name), pct))
+    model = ""
+    mhz = []
+    for line in _read("/proc/cpuinfo").splitlines():
+        if line.startswith("model name") and not model:
+            model = line.split(":", 1)[1].strip()
+        elif line.startswith("cpu MHz"):
+            try:
+                mhz.append(float(line.split(":", 1)[1]))
+            except ValueError:
+                pass
+    temp = None
+    h = _hwmon(("k10temp", "coretemp", "zenpower", "cpu_thermal"))
+    if h:
+        t = _read(h + "/temp1_input").strip()
+        temp = round(int(t) / 1000) if t.isdigit() else None
+    load = _read("/proc/loadavg").split()[:3]
+    out({"total": cores[0] if cores else 0, "cores": cores[1:], "model": model,
+         "mhz": round(sum(mhz) / len(mhz)) if mhz else None, "maxMhz": round(max(mhz)) if mhz else None,
+         "temp": temp, "load": load, "procs": len(b),
+         "top": [dict(e, value=round(e["value"], 1)) for e in _group(rows, "value")]})
+
+
+def sys_ram():
+    mi = {}
+    for line in _read("/proc/meminfo").splitlines():
+        k, _, v = line.partition(":")
+        try:
+            mi[k] = int(v.split()[0]) * 1024
+        except (IndexError, ValueError):
+            pass
+    total, avail = mi.get("MemTotal", 0), mi.get("MemAvailable", 0)
+    cache = mi.get("Cached", 0) + mi.get("Buffers", 0) + mi.get("SReclaimable", 0) - mi.get("Shmem", 0)
+    rows = [(_app_name(pid, name), rss) for pid, (name, _, rss) in _procs().items() if rss > 0]
+    out({"total": total, "used": total - avail, "available": avail, "cache": max(0, cache),
+         "swapTotal": mi.get("SwapTotal", 0), "swapUsed": mi.get("SwapTotal", 0) - mi.get("SwapFree", 0),
+         "zram": os.path.exists("/sys/block/zram0"),
+         "top": _group(rows, "value")})
+
+
+def _drm_clients():
+    """{(pdev, client_id): (pid, name, engine_ns, vram_bytes)} from /proc/PID/fdinfo (processes we can see)."""
+    res = {}
+    unit = {"KiB": 1024, "MiB": 1024 ** 2, "GiB": 1024 ** 3, "B": 1}
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            fds = os.listdir(f"/proc/{d}/fd")
+        except OSError:
+            continue
+        name = None
+        for fd in fds:
+            try:
+                if not os.readlink(f"/proc/{d}/fd/{fd}").startswith("/dev/dri/"):
+                    continue
+            except OSError:
+                continue
+            info = {}
+            for line in _read(f"/proc/{d}/fdinfo/{fd}").splitlines():
+                k, _, v = line.partition(":")
+                info[k] = v.strip()
+            cid = info.get("drm-client-id")
+            if not cid:
+                continue
+            key = (info.get("drm-pdev", ""), cid)
+            if key in res:
+                continue
+            ns = 0
+            vram = shared = 0
+            for k, v in info.items():
+                if k.startswith("drm-engine-") and not k.startswith("drm-engine-capacity"):
+                    try:
+                        ns += int(v.split()[0])
+                    except (IndexError, ValueError):
+                        pass
+                elif k in ("drm-total-vram", "drm-memory-vram", "drm-shared-vram"):
+                    p = v.split()
+                    try:
+                        n = int(p[0]) * unit.get(p[1] if len(p) > 1 else "B", 1)
+                    except (IndexError, ValueError):
+                        continue
+                    if k == "drm-shared-vram":
+                        shared = n
+                    elif k == "drm-total-vram" or "drm-total-vram" not in info:
+                        vram = n             # drm-memory-vram is the old, much larger count: only a fallback
+            vram = max(0, vram - shared)     # only its own memory: shared buffers (windows, video) count once
+            if name is None:
+                name = _app_name(int(d), _read(f"/proc/{d}/comm").strip())
+            res[key] = (int(d), name, ns, vram)
+    return res
+
+
+def sys_gpu():
+    import subprocess
+    import time
+    cards = []
+    nv = find_exe("nvidia-smi")
+    if nv:
+        try:
+            p = subprocess.run([nv, "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw",
+                                "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10)
+            for line in p.stdout.strip().splitlines():
+                f = [x.strip() for x in line.split(",")]
+                def num(x):
+                    try:
+                        return float(x)
+                    except ValueError:
+                        return None
+                cards.append({"name": f[0], "busy": num(f[1]), "vramUsed": (num(f[2]) or 0) * 1024 ** 2,
+                              "vramTotal": (num(f[3]) or 0) * 1024 ** 2, "temp": num(f[4]), "watts": num(f[5]),
+                              "pdev": ""})
+        except (OSError, subprocess.TimeoutExpired, IndexError):
+            pass
+    for c in sorted(glob.glob("/sys/class/drm/card[0-9]*")):
+        if "-" in os.path.basename(c):
+            continue
+        dev = c + "/device"
+        busy = _read(dev + "/gpu_busy_percent").strip()
+        if not busy.isdigit():
+            continue
+        pdev = os.path.basename(os.path.realpath(dev))
+        name = _read(dev + "/product_name").strip()
+        if not name:
+            try:
+                p = subprocess.run(["lspci", "-mm", "-s", pdev], capture_output=True, text=True, timeout=5)
+                q = re.findall(r'"([^"]*)"', p.stdout)
+                name = q[2] if len(q) > 2 else ""
+                m = re.search(r"\[([^\]]+)\]", name)
+                name = m.group(1) if m else name
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        temp = watts = None
+        hw = glob.glob(dev + "/hwmon/hwmon*")
+        if hw:
+            t = _read(hw[0] + "/temp1_input").strip()
+            temp = round(int(t) / 1000) if t.isdigit() else None
+            w = (_read(hw[0] + "/power1_average").strip() or _read(hw[0] + "/power1_input").strip())
+            watts = round(int(w) / 1e6) if w.isdigit() else None
+        vu, vt = _read(dev + "/mem_info_vram_used").strip(), _read(dev + "/mem_info_vram_total").strip()
+        cards.append({"name": name or "GPU " + os.path.basename(c)[4:], "busy": int(busy),
+                      "vramUsed": int(vu) if vu.isdigit() else 0, "vramTotal": int(vt) if vt.isdigit() else 0,
+                      "temp": temp, "watts": watts, "pdev": pdev})
+    a, t0 = _drm_clients(), time.monotonic()
+    time.sleep(0.5)
+    b, t1 = _drm_clients(), time.monotonic()
+    dt_ = max(0.05, t1 - t0)
+    for card in cards:
+        busy_rows, vram_rows = [], []
+        for key, (pid, name, ns, vram) in b.items():
+            if card["pdev"] and key[0] != card["pdev"]:
+                continue
+            if vram >= 1 << 20:
+                vram_rows.append((name, vram))
+            if key in a:
+                pct = 100 * (ns - a[key][2]) / 1e9 / dt_
+                if pct > 0.05:
+                    busy_rows.append((name, min(100.0, pct)))
+        card["top"] = [dict(e, value=round(e["value"], 1)) for e in _group(busy_rows, "value", 6)]
+        card["vramTop"] = _group(vram_rows, "value", 6)
+    # The busiest card first (the one games run on).
+    cards.sort(key=lambda c: -(c["vramUsed"] or 0))
+    out({"cards": cards})
+
+
+def sys_net():
+    import time
+    import subprocess
+
+    def counters():
+        res = {}
+        for n in os.listdir("/sys/class/net"):
+            if n == "lo":
+                continue
+            rx = _read(f"/sys/class/net/{n}/statistics/rx_bytes").strip()
+            tx = _read(f"/sys/class/net/{n}/statistics/tx_bytes").strip()
+            if rx.isdigit() and tx.isdigit():
+                res[n] = (int(rx), int(tx))
+        return res
+    a, t0 = counters(), time.monotonic()
+    time.sleep(0.5)
+    b, t1 = counters(), time.monotonic()
+    dt_ = max(0.05, t1 - t0)
+    addrs = {}
+    try:
+        p = subprocess.run(["ip", "-j", "addr"], capture_output=True, text=True, timeout=5)
+        for i in json.loads(p.stdout or "[]"):
+            addrs[i.get("ifname")] = [x.get("local") for x in i.get("addr_info", [])
+                                      if x.get("scope") == "global" and x.get("local")]
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    ifaces = []
+    for n, (rx, tx) in b.items():
+        state = _read(f"/sys/class/net/{n}/operstate").strip()
+        if state != "up" and not addrs.get(n):
+            continue
+        ra, ta_ = a.get(n, (rx, tx))
+        kind = "wifi" if os.path.isdir(f"/sys/class/net/{n}/wireless") else \
+               "virtual" if not os.path.exists(f"/sys/class/net/{n}/device") else "wired"
+        ifaces.append({"name": n, "kind": kind, "down": (rx - ra) / dt_, "up": (tx - ta_) / dt_,
+                       "rxTotal": rx, "txTotal": tx, "addrs": addrs.get(n, [])})
+    ifaces.sort(key=lambda i: (i["kind"] == "virtual", -(i["rxTotal"] + i["txTotal"])))
+    # Apps with open internet connections (sockets we can see; established TCP and connected UDP).
+    inodes = set()
+    for f in ("tcp", "tcp6", "udp", "udp6"):
+        for line in _read(f"/proc/net/{f}").splitlines()[1:]:
+            p = line.split()
+            if len(p) > 9 and p[3] == "01" and not p[2].startswith(("0100007F", "00000000000000000000000001000000")):
+                inodes.add(p[9])
+    rows = []
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            fds = os.listdir(f"/proc/{d}/fd")
+        except OSError:
+            continue
+        n = 0
+        for fd in fds:
+            try:
+                l = os.readlink(f"/proc/{d}/fd/{fd}")
+            except OSError:
+                continue
+            if l.startswith("socket:[") and l[8:-1] in inodes:
+                n += 1
+        if n:
+            rows.append((_app_name(int(d), _read(f"/proc/{d}/comm").strip()), n))
+    out({"ifaces": ifaces, "apps": _group(rows, "value", 8)})
+
+
+def sysinfo(argv):
+    kind = argv[0] if argv else ""
+    fn = {"cpu": sys_cpu, "ram": sys_ram, "gpu": sys_gpu, "net": sys_net}.get(kind)
+    if not fn:
+        return out({"error": "usage: sysinfo cpu|ram|gpu|net"})
+    fn()
+
+
 # ---------------------------------------------------------------- first run
 # Installed from a .plasmoid file (Add Widgets → Install from file, or the KDE Store), the island lands
 # wherever it was dropped. `setup APPLET_ID` installs the bundled panel layout, puts the island in its own
@@ -1431,36 +1921,9 @@ def setup(argv):
         return out({"error": "Plasma didn't answer"})
     if where.strip().startswith("top|"):
         return out({"ok": True, "already": True, "where": where.strip()})
-    here = os.path.dirname(os.path.abspath(__file__))
-    panel_pkg = os.path.join(here, "..", "panel")              # bundled by build-plasmoid.sh
-    panel_sh = os.path.join(here, "panel.sh")
-    if not os.path.isfile(panel_sh):
-        panel_sh = os.path.expanduser("~/.local/bin/cb-island-panel")
-    if not os.path.isfile(panel_sh):
+    panel_sh = refresh_parts()
+    if not panel_sh:
         return out({"error": "panel.sh is missing from this package"})
-
-    def version(meta):
-        try:
-            with open(meta) as f:
-                return json.load(f)["KPlugin"].get("Version", "")
-        except (OSError, ValueError, KeyError):
-            return None
-    if os.path.isfile(os.path.join(panel_pkg, "metadata.json")):
-        have = version(os.path.expanduser("~/.local/share/plasma/plasmoids/org.cbmonitor.islandpanel/metadata.json"))
-        want = version(os.path.join(panel_pkg, "metadata.json"))
-        if have != want:
-            mode = "--install" if have is None else "--upgrade"
-            subprocess.run(["kpackagetool6", "--type", "Plasma/Applet", mode, panel_pkg], capture_output=True, timeout=30)
-    # The command the README talks about (cb-island-panel on/off/screen).
-    cmd = os.path.expanduser("~/.local/bin/cb-island-panel")
-    if os.path.abspath(panel_sh) != cmd:
-        try:
-            os.makedirs(os.path.dirname(cmd), exist_ok=True)
-            with open(panel_sh) as a, open(cmd, "w") as b:
-                b.write(a.read())
-            os.chmod(cmd, 0o755)
-        except OSError:
-            pass
 
     env = dict(os.environ, CB_ISLAND_IGNORE=me)
     p = subprocess.run(["bash", panel_sh, "on"], capture_output=True, text=True, timeout=60, env=env)
@@ -1532,6 +1995,16 @@ if __name__ == "__main__":
             desktop_icons(sys.argv[2:])
         elif cmd == "setup":
             setup(sys.argv[2:])
+        elif cmd == "refresh":
+            refresh()
+        elif cmd == "extras-status":
+            extras_status()
+        elif cmd == "bridge-install":
+            bridge_install()
+        elif cmd == "diagnose":
+            diagnose()
+        elif cmd == "sysinfo":
+            sysinfo(sys.argv[2:])
         elif cmd == "frame":
             frame_cmd(sys.argv[2:])
         else:

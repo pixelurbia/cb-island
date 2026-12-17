@@ -1,0 +1,42 @@
+# Builds the Proton calendar bridge (pcb) for each release and attaches it, with SHA256SUMS, so the island's
+# Settings → General → Extras → Install can download it (it checks the file against SHA256SUMS).
+name: Bridge for the release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build for (e.g. v0.3.4)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: bridge/go.mod
+          cache-dependency-path: bridge/go.sum
+      - name: Build
+        working-directory: bridge
+        run: |
+          mkdir -p ../out
+          for arch in amd64 arm64; do
+            GOARCH=$arch make build OUT=../out/pcb-linux-$arch VERSION="$TAG"
+          done
+          cd ../out && sha256sum pcb-linux-* > SHA256SUMS && cat SHA256SUMS
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" out/pcb-linux-amd64 out/pcb-linux-arm64 out/SHA256SUMS --clobber

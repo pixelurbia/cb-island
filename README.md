@@ -45,7 +45,13 @@ On that first run the island moves itself into its own panel at the top of your 
 when it's there. It also adds the `cb-island-panel` command (`on`, `off`, `screen`; see below).
 
 To update, install the newer file the same way, then log out and back in (or run
-`systemctl --user restart plasma-plasmashell`) so Plasma loads it.
+`systemctl --user restart plasma-plasmashell`) so Plasma loads it. On its next start the island also updates
+its panel layout and the `cb-island-panel` command.
+
+The file leaves out the optional extras; **Settings → General → Extras** installs them with one click: the
+Proton calendar bridge (downloaded from the matching GitHub release and checked against its checksums) and a
+**Run a system check** button. See [Installed from a file](#installed-from-a-file-whats-different) for the
+other differences from installing from the source.
 
 ### From the source
 
@@ -97,7 +103,7 @@ notifications) on the left; animated music bars (or a moon for Do Not Disturb) o
 | **Reminders** | A checklist. Type `14:30 Call the bank` to get an alert at that time; anything else becomes a to-do. |
 | **Calendar** | A compact month on the left (dots on days with events); the selected day's events on the right, in their calendar's colour, with a **Join** button for video meetings. The globe button opens the full calendar in your browser (Proton Calendar, or the site of your first calendar link; Settings → Connections → Open in browser to set your own). **+** adds an event to a Proton calendar (with the bridge). Alerts a few minutes before events. |
 | **Weather** | Now (temperature, conditions, high/low, feels-like, humidity, wind), the next 8 hours and the next 6 days. From Open-Meteo (free, no account); set your town in Settings → Connections. |
-| **System** | CPU (with a mini graph), memory, GPU and network. |
+| **System** | CPU (with a mini graph), memory, GPU and network. Click a card for its details and the apps using it most: every core, the processor's speed and temperature; memory, cache and swap; each graphics card's load, temperature, power and video memory by app; each connection's speed and address, and the apps with connections open. |
 | **Ask** | Prompt Claude Code, another command-line AI, or a local model, and read the answer in the island. Enter sends, Shift+Enter adds a line. With Claude Code the chat is a real session: **Terminal** or **Claude app** continues it there (`claude --resume`). Drag the handle at the bottom to make the tab taller. The terminal button opens a shell (new Konsole tab) in the Ask working folder. |
 | **AI Usage** | Claude Code tokens in the current 5-hour window and the last 7 days, OpenCode replies, and which model your local LM Studio / Ollama server has loaded. |
 
@@ -146,7 +152,7 @@ also click only, or a tab dock).
 
 | Setting | |
 |---|---|
-| Proton account | **Show my Proton calendars** reads every Proton calendar through the [bridge](bridge/README.md) (`make install` in `bridge/`, then `pcb install`). **Sign in…** opens a terminal where you type your Proton password into the bridge; the island never sees it. If Proton ends the session, the island asks you to sign in again. |
+| Proton account | **Show my Proton calendars** reads every Proton calendar through the [bridge](bridge/README.md): **Install the bridge** downloads it (or `make install` in `bridge/`, then `pcb install`). **Sign in…** opens a terminal where you type your Proton password into the bridge; the island never sees it. If Proton ends the session, the island asks you to sign in again. |
 | Calendar links | ICS links, one per line. Google, iCloud, Outlook and Nextcloud ICS links work. A Proton share link works without the bridge but leaves some events out (calendar.proton.me → Settings → Calendars → Share → "Share with anyone"). |
 | Alert before events | Minutes before a timed event to alert (0 = off) |
 | Weather | Your town (or `lat, lon`) and units (from your region, °C or °F) |
@@ -367,6 +373,26 @@ panel that appears with a normal Plasma background around the pill means Plasma 
 because it hadn't picked up the island's panel layout yet; log out and back in, then
 `cb-island-panel off && cb-island-panel on`.
 
+### Installed from a file: what's different
+
+Installing the `.plasmoid` file (or from the KDE Store) gives the same island as `install.sh`, with a few
+differences:
+
+- **The first time, the pill may sit in a standard Plasma panel** (with a background). Plasma only learns about
+  the island's own background-free panel after you log out and back in (`cb-island-panel on` says so). After
+  logging back in, run `cb-island-panel off && cb-island-panel on`.
+- **Updates need a Plasma reload.** Installing a newer file doesn't restart Plasma (install.sh does), so the old
+  version keeps running until you log out and back in or run `systemctl --user restart plasma-plasmashell`.
+- **Where you drop it matters.** Dropped on the desktop or in a bottom or side panel, it moves itself into its
+  own panel at the top. Dropped into a panel that's already at the top, it stays there, inside that panel.
+- **Optional extras are separate:** the Proton calendar bridge installs from **Settings → General → Extras**
+  (or Connections → Proton Calendar → **Install the bridge**). ICS calendar links work without it.
+- **Removing the widget leaves a few things behind.** Plasma's *Remove* takes away the widget only. Also run
+  `cb-island-panel off` (removes the now-empty top panel), and if you like
+  `kpackagetool6 -t Plasma/Applet -r org.cbmonitor.islandpanel`, `rm ~/.local/bin/cb-island-panel` and
+  `rm -r ~/.config/cb-monitor`. If you'd turned on *Notifications only on the island*, turn it off before
+  removing the widget, or see the next section.
+
 ### Notifications stopped (stuck in Do Not Disturb)
 
 With **Show notifications only on the island** on (Settings → General; off by default since 0.3.1), the
@@ -392,13 +418,15 @@ touch your own account.
 |---|---|---|
 | `install.sh` | Installs or updates the island **and** its panel layout (`org.cbmonitor.islandpanel`, the background-free panel the pill floats in) with `kpackagetool6`, installs `panel.sh` as the `cb-island-panel` command, records the installed version, then reloads Plasma so the new version and its settings load. `--no-restart` skips the reload; `--remove` uninstalls both widgets and the command. | `~/.local/share/plasma/plasmoids/`, `~/.local/bin/cb-island-panel`, `~/.config/cb-monitor/` |
 | `panel.sh` (`cb-island-panel`) | Puts the island on screen or takes it away, through Plasma's own scripting. `on` adds a top-centre panel (the island's layout, or Plasma's standard panel if that isn't available) with the island in it, on your primary monitor or the one you picked, and restores the settings saved by `off`. `off` saves the island's settings, then removes its panel. `screen` lists monitors; `screen N` / `screen auto` moves it. Needs `python3`, `dbus-send`, and `kscreen-doctor` to find the primary monitor. | Your Plasma panels; `~/.config/cb-monitor/` (saved settings, chosen screen) |
-| `diagnose.sh` | Read-only report: OS, Plasma and Qt versions, session type, screens, installed widget versions, whether Plasma is running an older copy (**STALE**), the island's look settings and recent island errors. | Nothing (writes `cb-island-report.txt` in the current folder) |
-| `build-plasmoid.sh` | Builds the release file `dist/cb-island-VERSION.plasmoid`: the island with its panel layout and `panel.sh` inside, so it can set itself up on first run. Needs `zip`. | `dist/` |
+| `diagnose.sh` | Also inside the `.plasmoid` file: **Settings → General → Extras → Run a system check** runs it in a terminal. Read-only report: OS, Plasma and Qt versions, session type, screens, installed widget versions, whether Plasma is running an older copy (**STALE**), the island's look settings and recent island errors. | Nothing (writes `cb-island-report.txt` in the current folder) |
+| `build-plasmoid.sh` | Builds the release file `dist/cb-island-VERSION.plasmoid`: the island with its panel layout, `panel.sh` and `diagnose.sh` inside, so it can set itself up on first run. Needs `zip`. Each GitHub release also gets the bridge (`pcb-linux-amd64`, `pcb-linux-arm64` and `SHA256SUMS`), built by `.github/workflows/bridge.yml`. | `dist/` |
 
 **First-run setup** (installing from the `.plasmoid` file) does what `install.sh` + `panel.sh on` do: it
 installs the bundled panel layout, adds the `cb-island-panel` command, runs `panel.sh on`, and removes the
 copy you dropped, but only once the new island is really in its top panel. It runs once; an island already
-in a panel at the top is never moved.
+in a panel at the top is never moved. If Plasma doesn't know the island's panel layout yet, it uses Plasma's
+standard panel instead. Each time the island starts it also updates the panel layout and the
+`cb-island-panel` command when the file it came in has newer ones.
 
 ### Starting over
 
@@ -428,6 +456,13 @@ If notifications are still off afterwards, see *Notifications stopped* above.
 
 ## Change log
 Newest first. Times are local (Pacific).
+
+**2026-12-17**
+- Version 0.3.4. **System tab:** click CPU, Memory, GPU or Network for details and the apps using it most.
+  **Fresh installs from the file:** fixed the pill not appearing when Plasma hadn't loaded the island's panel
+  layout yet (it now falls back to Plasma's standard panel and says so). Updating from a file now also updates
+  the panel layout and `cb-island-panel`. New **Settings → General → Extras**: one-click install of the Proton
+  bridge (each release now carries it) and a system check. README: *Installed from a file: what's different*.
 
 **2026-12-16**
 - 17:30 — Version 0.3.3. Appearance: **Maximised windows** go under the island by default (the island's panel no

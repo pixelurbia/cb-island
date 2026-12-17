@@ -77,9 +77,11 @@ case "${1:-}" in
   on)
     installed || { warn "CB Island isn't installed: run ./install.sh first"; exit 1; }
     drop_old_shortcuts
-    r="$(plasma_eval "$(screen_js)var p=panels(),found=false;for(var i=0;i<p.length;i++){var ws=p[i].widgets('$ISLAND_ID');for(var j=0;j<ws.length;j++)if(ws[j].id!=${IGNORE})found=true;}if(found)print('exists');else{var top=null;try{top=new Panel('$PANEL_ID');}catch(e){}if(!top)top=new Panel('org.kde.panel');top.screen=isc;top.location='top';top.height=$HEIGHT;top.floating=false;top.lengthMode='fit';top.alignment='center';top.hiding='windowsgobelow';var w=top.addWidget('$ISLAND_ID');$(restore_js)print('added');}")" || exit 1
+    r="$(plasma_eval "$(screen_js)var p=panels(),found=false;for(var i=0;i<p.length;i++){var ws=p[i].widgets('$ISLAND_ID');for(var j=0;j<ws.length;j++)if(ws[j].id!=${IGNORE})found=true;}if(found)print('exists');else{var top=null;try{top=new Panel('$PANEL_ID');}catch(e){}if(!top||top instanceof Error||typeof top.addWidget!=='function'){top=new Panel('org.kde.panel');print('fallback');}top.screen=isc;top.location='top';top.height=$HEIGHT;top.floating=false;top.lengthMode='fit';top.alignment='center';top.hiding='windowsgobelow';var w=top.addWidget('$ISLAND_ID');$(restore_js)print('added');}")" || exit 1
     case "$r" in
       *exists*) say "The island is already on screen." ;;
+      *fallback*added*) say "Island added at the top centre, in a plain Plasma panel: Plasma hasn't loaded CB Island's own see-through panel yet."
+                        say "Log out and back in, then run: cb-island-panel off && cb-island-panel on" ;;
       *added*)  say "Island added at the top centre." ;;
       *)        warn "Plasma didn't add the island: $r"; exit 1 ;;
     esac

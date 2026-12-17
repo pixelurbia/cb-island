@@ -77,14 +77,20 @@ KCMUtils.SimpleKCM {
             QQC2.Label {
                 text: !page.bridge ? i18n("Checking…")
                     : page.bridge.state === "ready" ? "✓ " + page.bridge.message
-                    : page.bridge.state === "missing" ? "✗ " + i18n("The bridge isn't installed: run make install in cb-island/bridge")
+                    : page.bridge.state === "missing" ? "✗ " + i18n("The bridge isn't installed")
                     : (page.bridge.state === "attention" ? "⚠ " : "✗ ") + page.bridge.message
                 wrapMode: Text.Wrap
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 16
             }
         }
         RowLayout {
-            enabled: proton.checked && page.bridge !== null && page.bridge.state !== "missing"
+            enabled: page.bridge !== null && (proton.checked || page.bridge.state === "missing")
+            QQC2.Button {
+                visible: page.bridge !== null && page.bridge.state === "missing"
+                text: i18n("Install the bridge")
+                icon.name: "download"
+                onClicked: page.bridgeRun(["bridge-install"], i18n("Downloading the bridge from GitHub (about 25 MB)…"))
+            }
             QQC2.Button {
                 visible: page.bridge !== null && page.bridge.state === "stopped"
                 text: i18n("Start the bridge")
@@ -92,7 +98,7 @@ KCMUtils.SimpleKCM {
                 onClicked: page.bridgeRun(["bridge-start"], i18n("Starting…"))
             }
             QQC2.Button {
-                visible: page.bridge !== null && page.bridge.state !== "stopped"
+                visible: page.bridge !== null && page.bridge.state !== "stopped" && page.bridge.state !== "missing"
                 text: page.bridge && page.bridge.state !== "signed-out" ? i18n("Sign in again…") : i18n("Sign in…")
                 icon.name: "im-user-online"
                 onClicked: {

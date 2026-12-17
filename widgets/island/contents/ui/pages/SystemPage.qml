@@ -4,8 +4,8 @@ import org.kde.kirigami as Kirigami
 import "../parts"
 import "../theme"
 
-// SystemPage: CPU (with a short history), memory, GPU and network as four cards.
-// Sensors only run while this page is open.
+// SystemPage: CPU (with a short history), memory, GPU and network as four cards. Click a card for its
+// details and the apps using it most (SystemDetail). Sensors only run while this page is open.
 Item {
     id: page
     required property var stats
@@ -15,7 +15,21 @@ Item {
 
     function tint(p) { return p >= 90 ? Look.red : p >= 75 ? Look.orange : Look.text }
 
+    property string detail: ""          // "" = the four cards; cpu | ram | gpu | net = that card's details
+    property string detailTitle: ""
+
+    Loader {
+        anchors.fill: parent
+        active: page.detail.length > 0
+        sourceComponent: SystemDetail {
+            kind: page.detail
+            title: page.detailTitle
+            onBack: page.detail = ""
+        }
+    }
+
     GridLayout {
+        visible: page.detail.length === 0
         anchors.fill: parent
         columns: 2
         rowSpacing: 8; columnSpacing: 8
@@ -33,9 +47,20 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Look.radiusCard
-                color: Look.surface1
+                color: cardArea.containsMouse ? Qt.tint(Look.surface1, Look.hover) : Look.surface1
                 border.width: Look.panes ? 1 : 0
                 border.color: Look.paneEdge
+                scale: cardArea.pressed ? 0.985 : 1
+                Behavior on color { ColorAnimation { duration: Look.quick } }
+                Behavior on scale { NumberAnimation { duration: Look.quick } }
+
+                MouseArea {
+                    id: cardArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { page.detailTitle = card.modelData.label; page.detail = card.modelData.key }
+                }
 
                 readonly property real pct: modelData.key === "cpu" ? page.stats.cpu
                                           : modelData.key === "ram" ? page.stats.ram
@@ -64,6 +89,11 @@ Item {
                             text: card.small
                             font.pixelSize: Look.fs(11); font.weight: Font.Medium; font.features: Look.tnum
                             color: Look.text3
+                        }
+                        Text {
+                            text: "›"
+                            font.pixelSize: Look.fs(14)
+                            color: cardArea.containsMouse ? Look.text2 : Look.text3
                         }
                     }
                     // Memory: physical RAM and swap, one row each.
