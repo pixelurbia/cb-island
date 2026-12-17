@@ -116,6 +116,7 @@
   <entry name="pillAlign" type="Int"><default>1</default></entry>  <!-- 0 left, 1 centre, 2 right -->
   <entry name="pillEdgeGap" type="Int"><default>0</default></entry>  <!-- px from the screen edge when left or right -->
   <entry name="pillWidth" type="Int"><default>200</default></entry>
+  <entry name="windowsBelow" type="Int"><default>1</default></entry>  <!-- maximised windows: 0 stop below the island, 1 go under it -->
   <entry name="pillStyle" type="Int"><default>1</default></entry>  <!-- 0 floating pill, 1 notch joined to the top edge -->
   <!-- Pill text padding, px. The text is centred in the room left inside the padding; the pill widens if it must. -->
   <entry name="pillPadLeft" type="Int"><default>13</default></entry>

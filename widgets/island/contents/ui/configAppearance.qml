@@ -9,7 +9,7 @@ KCMUtils.SimpleKCM {
     id: page
     signal configurationChanged()
     // Changes show on the island as you make them; Apply/OK keeps them, Cancel undoes them.
-    LivePreview { id: preview; form: page; keys: ["islandTheme", "islandColor", "textColor", "accentColor", "islandRadius", "pillRadius", "pillStyle", "pillAlign", "pillEdgeGap", "pillWidth", "pillHeight", "islandWidth", "seekStyle", "musicSpectrum", "albumGlow", "textSize", "pillTextSize", "pillPadLeft", "pillPadRight", "pillPadTop", "pillPadBottom", "pillGap"] }
+    LivePreview { id: preview; form: page; keys: ["islandTheme", "islandColor", "textColor", "accentColor", "islandRadius", "pillRadius", "pillStyle", "windowsBelow", "pillAlign", "pillEdgeGap", "pillWidth", "pillHeight", "islandWidth", "seekStyle", "musicSpectrum", "albumGlow", "textSize", "pillTextSize", "pillPadLeft", "pillPadRight", "pillPadTop", "pillPadBottom", "pillGap"] }
     function saveConfig() { preview.commit() }
     Component.onDestruction: preview.revert()
     property alias cfg_islandTheme: islandTheme.currentIndex
@@ -27,6 +27,7 @@ KCMUtils.SimpleKCM {
     property alias cfg_pillRadius: pillRadius.value
     property alias cfg_pillAlign: pillAlign.currentIndex
     property alias cfg_pillStyle: pillStyle.currentIndex
+    property alias cfg_windowsBelow: windowsBelow.currentIndex
     property alias cfg_pillEdgeGap: pillEdgeGap.value
     property alias cfg_pillWidth: pillWidth.value
     property alias cfg_islandWidth: islandWidth.value
@@ -124,6 +125,19 @@ KCMUtils.SimpleKCM {
             opacity: 0.7
             visible: pillStyle.currentIndex === 1
             text: i18n("The pill becomes a notch: flush with the top of the screen, square on top and round below, as tall as the pill height. The island and its alerts grow straight out of it.")
+        }
+        QQC2.ComboBox {
+            id: windowsBelow
+            Kirigami.FormData.label: i18n("Maximised windows:")
+            model: [i18n("Stop below the island"), i18n("Go under the island (full height)")]
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: windowsBelow.currentIndex === 1
+                ? i18n("Maximised windows fill the whole screen and the island floats over the middle of their title bar.")
+                : i18n("The island keeps the top strip of the screen to itself; maximised windows start under it.")
         }
         QQC2.ComboBox {
             id: pillAlign

@@ -187,7 +187,7 @@ PlasmoidItem {
     Binding { target: Look; property: "radiusPill"; value: Math.max(0, Plasmoid.configuration.pillRadius) }
     Binding { target: Look; property: "fontScale"; value: Math.max(50, Plasmoid.configuration.textSize) / 100 }
     Binding { target: Look; property: "pillFontScale"; value: Math.max(50, Plasmoid.configuration.pillTextSize) / 100 }
-    Helper { id: helper; Component.onCompleted: { root.syncScreen(); root.syncPanelHeight(); root.syncPanelAlign(); root.syncClaudeHook(false); root.firstRun() } }
+    Helper { id: helper; Component.onCompleted: { root.syncScreen(); root.syncPanelHeight(); root.syncPanelAlign(); root.syncPanelHiding(); root.syncClaudeHook(false); root.firstRun() } }
 
     // First run from a .plasmoid file: dropped on the desktop or another panel, the island moves itself into its
     // own panel at the top (once; already at the top, it just remembers that).
@@ -223,8 +223,14 @@ PlasmoidItem {
         var al = ["left", "center", "right"][Math.max(0, Math.min(2, Plasmoid.configuration.pillAlign))]
         helper.run(["panel-align", String(panelId), al], function (r) {})
     }
+    // Settings → Appearance → Maximised windows: go under the island (the panel reserves no space) or stop below it.
+    function syncPanelHiding() {
+        if (!inPanel || panelId < 0) return
+        helper.run(["panel-hiding", String(panelId), Plasmoid.configuration.windowsBelow === 1 ? "windowsgobelow" : "none"], function (r) {})
+    }
     Connections {
         target: Plasmoid.configuration
+        function onWindowsBelowChanged() { root.syncPanelHiding() }
         function onPillHeightChanged() { root.syncPanelHeight() }
         function onPillStyleChanged() { root.syncPanelHeight() }
         function onPillAlignChanged() { root.syncPanelAlign() }

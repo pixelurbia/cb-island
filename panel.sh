@@ -77,7 +77,7 @@ case "${1:-}" in
   on)
     installed || { warn "CB Island isn't installed: run ./install.sh first"; exit 1; }
     drop_old_shortcuts
-    r="$(plasma_eval "$(screen_js)var p=panels(),found=false;for(var i=0;i<p.length;i++){var ws=p[i].widgets('$ISLAND_ID');for(var j=0;j<ws.length;j++)if(ws[j].id!=${IGNORE})found=true;}if(found)print('exists');else{var top=null;try{top=new Panel('$PANEL_ID');}catch(e){}if(!top)top=new Panel('org.kde.panel');top.screen=isc;top.location='top';top.height=$HEIGHT;top.floating=false;top.lengthMode='fit';top.alignment='center';top.hiding='none';var w=top.addWidget('$ISLAND_ID');$(restore_js)print('added');}")" || exit 1
+    r="$(plasma_eval "$(screen_js)var p=panels(),found=false;for(var i=0;i<p.length;i++){var ws=p[i].widgets('$ISLAND_ID');for(var j=0;j<ws.length;j++)if(ws[j].id!=${IGNORE})found=true;}if(found)print('exists');else{var top=null;try{top=new Panel('$PANEL_ID');}catch(e){}if(!top)top=new Panel('org.kde.panel');top.screen=isc;top.location='top';top.height=$HEIGHT;top.floating=false;top.lengthMode='fit';top.alignment='center';top.hiding='windowsgobelow';var w=top.addWidget('$ISLAND_ID');$(restore_js)print('added');}")" || exit 1
     case "$r" in
       *exists*) say "The island is already on screen." ;;
       *added*)  say "Island added at the top centre." ;;

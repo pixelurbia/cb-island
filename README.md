@@ -133,6 +133,7 @@ also click only, or a tab dock).
 | Island width | 760 px | How wide the opened island is. It still grows if the tabs and the clock need more room |
 | Pill style | Notch | **Floating pill**, or **Notch**: joined to the top of the screen, square on top and round below (as tall as the pill height). The island and its alerts then hang straight from it, square on top, as if they grow out of the notch |
 | Pill size | 200 × 35 px | Width and height of the pill (it widens for a playing track or a timer) |
+| Maximised windows | Go under the island | **Go under the island**: maximised windows fill the whole screen and the notch floats over the middle of their title bar. **Stop below the island**: the top strip is kept for the island and maximised windows start under it |
 | Pill text padding | 13 / 13 / 0 / 10 px, 8 px between | Left, right, top and bottom padding for the pill's clock and icons. The text sits in the middle of the room left inside the padding, so more left moves it right and more top moves it down; the pill widens if it must. **Space between items** sets the gap between the clock and its icons |
 | Pill position | Top centre | Top left, centre or right, plus a distance from the edge. The island and its alerts open under the pill; with "Show Plasma notification popups at the top" on, Plasma's popups go to the same side |
 | Island look | Solid white | Solid white, frosted glass or clear glass (the liquid-glass themes always use frosted glass) |
@@ -429,6 +430,8 @@ If notifications are still off afterwards, see *Notifications stopped* above.
 Newest first. Times are local (Pacific).
 
 **2026-12-16**
+- 17:30 — Version 0.3.3. Appearance: **Maximised windows** go under the island by default (the island's panel no
+  longer reserves the whole top strip); *Stop below the island* brings back the old behaviour.
 - 11:05 — Version 0.3.2. General: **Show buttons on notifications** (off by default). Apps' buttons such as *Mark read* no longer
   keep alerts on screen unless you turn it on; Claude Code approvals keep theirs.
 - 09:40 — README: a troubleshooting guide (what it needs, when the pill doesn't show, Do Not Disturb, what each

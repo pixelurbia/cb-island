@@ -1108,6 +1108,16 @@ def panel_align(argv):
     out({"ok": raw is not None and raw.strip() == "ok", "alignment": al})
 
 
+def panel_hiding(argv):
+    """panel-hiding PANEL_ID none|windowsgobelow: whether maximised windows stop below the island or go under it."""
+    if len(argv) < 2 or not argv[0].isdigit() or argv[1] not in ("none", "windowsgobelow"):
+        return out({"error": "usage: panel-hiding PANEL_ID none|windowsgobelow"})
+    pid, mode = int(argv[0]), argv[1]
+    # Set it every time: Plasma 6.8 reads "windowsgobelow" back as "none", so the current value can't be trusted.
+    raw = plasma_script(f"var c=panelById({pid});if(c){{c.hiding='{mode}';print('ok')}}else print('no')")
+    out({"ok": raw is not None and raw.strip() == "ok", "hiding": mode})
+
+
 # ---------------------------------------------------------------- equalizer
 # A 10-band equalizer as a PipeWire filter-chain "smart filter": WirePlumber puts it in front of the
 # current output device, so every app goes through it and it follows you when you switch outputs.
@@ -1506,6 +1516,8 @@ if __name__ == "__main__":
             panel_height(sys.argv[2:])
         elif cmd == "eq":
             eq(sys.argv[2:])
+        elif cmd == "panel-hiding":
+            panel_hiding(sys.argv[2:])
         elif cmd == "panel-align":
             panel_align(sys.argv[2:])
         elif cmd == "move-screen":
