@@ -283,13 +283,18 @@ PlasmoidItem {
 
 
     // ---- Peek signal sources ----
+    function showsButtons(appName) {
+        return Plasmoid.configuration.notificationButtons
+            || (appName === "Claude Code" && Plasmoid.configuration.claudeApprovals)
+    }
     Connections {
         target: root.notify
         ignoreUnknownSignals: true
 
         function onNewNotification(appName, appIcon, summary, body, notificationId, desktopEntry, actions) {
-            // Notifications with buttons (like a Claude Code approval) always pop up and stay until answered.
-            var asks = actions && actions.length > 0
+            // Notifications with buttons pop up and stay until answered: Claude Code approvals always, other apps'
+            // (Mark read, Reply…) only with Settings → General → Show buttons on notifications.
+            var asks = actions && actions.length > 0 && root.showsButtons(appName)
             if ((Plasmoid.configuration.peekNotifications || asks)
                     && Plasmoid.configuration.ignoredApps.indexOf(desktopEntry) < 0) {
                 peekQueue.push({

@@ -25,6 +25,7 @@ KCMUtils.SimpleKCM {
         page.screenList = list
     })
     property alias cfg_peekNotifications: peekNotifications.checked
+    property alias cfg_notificationButtons: notificationButtons.checked
     property alias cfg_peekTrackChange: peekTrackChange.checked
     property alias cfg_peekVolume: peekVolume.checked
     property alias cfg_peekCapsLock: peekCapsLock.checked
@@ -56,6 +57,17 @@ KCMUtils.SimpleKCM {
             id: peekNotifications
             text: i18n("Peek for new notifications")
             Kirigami.FormData.label: i18n("Peeks:")
+        }
+
+        QQC2.CheckBox {
+            id: notificationButtons
+            text: i18n("Show buttons on notifications (Mark read, Reply…)")
+        }
+        QQC2.Label {
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18n("When on, a notification with buttons stays on the island until you pick one. Off, it leaves after the usual time like any other. Claude Code approvals always show their buttons.")
         }
 
         QQC2.CheckBox {

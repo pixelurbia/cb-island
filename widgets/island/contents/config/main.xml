@@ -21,6 +21,10 @@
    <label>Peek for notifications</label>
    <default>true</default>
   </entry>
+  <entry name="notificationButtons" type="Bool">
+   <label>Show apps' buttons (Mark read, Reply…) on notifications; they then stay until answered</label>
+   <default>false</default>
+  </entry>
   <entry name="peekTrackChange" type="Bool">
    <label>Peek for track changes</label>
    <default>true</default>

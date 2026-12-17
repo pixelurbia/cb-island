@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
 import "../parts"
 import "../theme"
 
@@ -123,7 +124,9 @@ Item {
                 }
                 // The notification's buttons (e.g. a Claude Code approval: Allow / Deny / Ask in terminal).
                 Row {
-                    readonly property var acts: card.modelData.actions || []
+                    readonly property var acts: (Plasmoid.configuration.notificationButtons
+                        || (card.modelData.appName === "Claude Code" && Plasmoid.configuration.claudeApprovals))
+                        ? (card.modelData.actions || []) : []
                     visible: acts.length > 0
                     spacing: 6
                     Repeater {

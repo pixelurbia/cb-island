@@ -107,8 +107,9 @@ New notifications · track changes · focus/break finished · timed reminders ·
 (click to join) · volume changes · Caps Lock · AI usage passing 80 % / 95 % of your budget.
 Alerts are held back while a full-screen app is in front.
 
-Notifications with buttons show them on the alert and in the Notifications tab, and stay until you answer.
-That's how **Claude Code approvals** work: turn on Settings → Connections → Claude Code approvals, and when
+Apps' notification buttons (Mark read, Reply…) are off by default: turn on Settings → General → **Show buttons
+on notifications** to get them on the alert and in the Notifications tab; such an alert then stays until you
+pick one. **Claude Code approvals** always show their buttons: turn on Settings → Connections → Claude Code approvals, and when
 Claude is about to ask "may I use this tool?", the island pops up with **Allow**, **Deny** and **Ask in
 terminal**. Allow is for that one request. No answer within the wait time (60 s by default), or no desktop
 (ssh), and the terminal asks as usual. It's a `PermissionRequest` hook in `~/.claude/settings.json`; the
@@ -428,6 +429,8 @@ If notifications are still off afterwards, see *Notifications stopped* above.
 Newest first. Times are local (Pacific).
 
 **2026-12-16**
+- 11:05 — Version 0.3.2. General: **Show buttons on notifications** (off by default). Apps' buttons such as *Mark read* no longer
+  keep alerts on screen unless you turn it on; Claude Code approvals keep theirs.
 - 09:40 — README: a troubleshooting guide (what it needs, when the pill doesn't show, Do Not Disturb, what each
   script does, starting over).
 - 09:20 — Version 0.3.1. Fresh installs no longer change the system: **Notifications only on the island** is now
