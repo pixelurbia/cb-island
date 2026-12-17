@@ -41,6 +41,7 @@ KCMUtils.SimpleKCM {
     property alias cfg_hoverOpenDelay: hoverOpenDelay.value
     property alias cfg_hoverCloseDelay: hoverCloseDelay.value
     property alias cfg_rememberPage: rememberPage.checked
+    property alias cfg_wheelTabs: wheelTabs.checked
     property alias cfg_lyricsEnabled: lyricsEnabled.checked
     property alias cfg_movePlasmaPopups: movePlasmaPopups.checked
     property var cfg_ignoredApps: []
@@ -151,6 +152,11 @@ KCMUtils.SimpleKCM {
             id: rememberPage
             text: i18n("Reopen on the last page")
             Kirigami.FormData.label: i18n("Pages:")
+        }
+
+        QQC2.CheckBox {
+            id: wheelTabs
+            text: i18n("Mouse wheel changes tabs")
         }
 
         QQC2.CheckBox {

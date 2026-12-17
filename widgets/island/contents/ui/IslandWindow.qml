@@ -198,11 +198,12 @@ PlasmaCore.Dialog {
             }
         }
 
-        // Wheel: one tab per notch (120 units), at most one change every 200 ms.
+        // Wheel: one tab per notch (120 units), at most one change every 200 ms. Off unless
+        // Settings → General → "Mouse wheel changes tabs" is on.
         property real wheelAcc: 0
         property double lastWheel: 0
         function wheel(dy) {
-            if (win.mode !== "expanded") return
+            if (win.mode !== "expanded" || !Plasmoid.configuration.wheelTabs) return
             wheelAcc += dy
             if (Math.abs(wheelAcc) < 120 || Date.now() - lastWheel < 200) return
             win.step(wheelAcc > 0 ? -1 : 1)

@@ -81,8 +81,8 @@ cd cb-island
   the pill. It closes again when the pointer leaves, unless you click inside. Opens the island by default; the
   open and close delays are adjustable (250 ms / 400 ms).
 - **Click** the pill to open the island; click it again, press **Esc**, or click elsewhere to close.
-- **Scroll** anywhere on the island to move between tabs (one tab per notch). **←/→**,
-  **Ctrl+Tab** and **Ctrl+1…9** work too.
+- **Change tabs** with **←/→**, **Ctrl+Tab** or **Ctrl+1…9**. Scrolling the mouse wheel over the island can
+  change tabs too (one tab per notch): turn on Settings → General → *Mouse wheel changes tabs* (off by default).
 - **Middle-click** the pill to play or pause.
 - **Alerts ("peeks")** slide out under the pill for a few seconds. Click one to open its tab;
   right-click to dismiss it. Alerts never take keyboard focus.
@@ -458,6 +458,8 @@ If notifications are still off afterwards, see *Notifications stopped* above.
 Newest first. Times are local (Pacific).
 
 **2026-12-17**
+- Version 0.3.5. General: **Mouse wheel changes tabs** is now a setting, off by default (scrolling over the
+  island used to switch tabs).
 - Version 0.3.4. **System tab:** click CPU, Memory, GPU or Network for details and the apps using it most.
   **Fresh installs from the file:** fixed the pill not appearing when Plasma hadn't loaded the island's panel
   layout yet (it now falls back to Plasma's standard panel and says so). Updating from a file now also updates

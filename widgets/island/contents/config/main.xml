@@ -41,6 +41,10 @@
     <label>Default expanded page</label>
     <default>0</default>
    </entry>
+  <entry name="wheelTabs" type="Bool">
+   <label>Scrolling the mouse wheel over the open island changes tabs</label>
+   <default>false</default>
+  </entry>
   <entry name="rememberPage" type="Bool">
    <label>Remember last page between expansions</label>
    <default>true</default>
