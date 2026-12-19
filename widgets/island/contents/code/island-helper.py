@@ -847,10 +847,13 @@ def ics_fold(line):
 
 
 def bridge_add(argv):
-    """bridge-add --calendar HREF --title T --start ISO --end ISO [--all-day 1] [--location L] [--notes N]"""
+    """bridge-add --calendar HREF --title T --start ISO --end ISO [--all-day 1] [--location L] [--notes N]
+                  [--repeat daily|weekdays|weekly|biweekly|monthly|monthly-nth|yearly] [--repeat-count N]
+                  [--repeat-until YYYY-MM-DD] [--alarm MINUTES_BEFORE[,…]]  (negative = after the start, all-day)"""
     import urllib.parse
     import uuid
-    opts = {"calendar": "", "title": "", "start": "", "end": "", "all-day": "0", "location": "", "notes": ""}
+    opts = {"calendar": "", "title": "", "start": "", "end": "", "all-day": "0", "location": "", "notes": "",
+            "repeat": "", "repeat-count": "", "repeat-until": "", "alarm": ""}
     for i in range(0, len(argv) - 1, 2):
         if argv[i].startswith("--") and argv[i][2:] in opts:
             opts[argv[i][2:]] = argv[i + 1]
@@ -863,6 +866,11 @@ def bridge_add(argv):
     except ValueError:
         return out({"error": "the start or end time isn't valid"})
     all_day = opts["all-day"] == "1"
+    try:
+        rrule = repeat_rule(opts["repeat"], opts["repeat-count"], opts["repeat-until"], start, all_day)
+        alarms = alarm_lines(opts["alarm"], title)
+    except ValueError as e:
+        return out({"error": str(e)})
     try:
         base, pw = bridge_creds()
         split = urllib.parse.urlsplit(base)
@@ -888,15 +896,22 @@ def bridge_add(argv):
                 end = end.astimezone()
             if end is None or end <= start:
                 end = start + dt.timedelta(hours=1)
-            u = lambda d: d.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
-            when = [f"DTSTART:{u(start)}", f"DTEND:{u(end)}"]
+            zone = local_zone()
+            if zone:     # by zone name, so a repeating event keeps its time of day across daylight saving
+                z = lambda d: d.astimezone(start.tzinfo).strftime("%Y%m%dT%H%M%S")
+                when = [f"DTSTART;TZID={zone}:{z(start)}", f"DTEND;TZID={zone}:{z(end)}"]
+            else:
+                u = lambda d: d.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+                when = [f"DTSTART:{u(start)}", f"DTEND:{u(end)}"]
         lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CB Island//EN", "CALSCALE:GREGORIAN",
                  "BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}"] + when + [f"SUMMARY:{ics_text(title)}"]
         if opts["location"].strip():
             lines.append(f"LOCATION:{ics_text(opts['location'].strip())}")
         if opts["notes"].strip():
             lines.append(f"DESCRIPTION:{ics_text(opts['notes'].strip())}")
-        lines += ["END:VEVENT", "END:VCALENDAR"]
+        if rrule:
+            lines.append("RRULE:" + rrule)
+        lines += alarms + ["END:VEVENT", "END:VCALENDAR"]
         ics = "\r\n".join(ics_fold(l) for l in lines) + "\r\n"
         url = f"{split.scheme}://{split.netloc}{href}{urllib.parse.quote(uid, safe="@")}.ics"
         dav("PUT", url, pw, ics.encode(), headers={"Content-Type": "text/calendar; charset=utf-8",
@@ -904,6 +919,83 @@ def bridge_add(argv):
     except BridgeError as e:
         return out({"error": str(e)})
     out({"ok": True, "uid": uid})
+
+
+def local_zone():
+    """This computer's time zone by IANA name (America/Los_Angeles), or "" if it can't tell."""
+    tz = os.environ.get("TZ", "").lstrip(":")
+    if tz and "/" in tz and not tz.startswith("/"):
+        return tz
+    try:
+        target = os.path.realpath("/etc/localtime")
+    except OSError:
+        return ""
+    m = re.search(r"zoneinfo/(?:posix/|right/)?([A-Za-z_]+(?:/[A-Za-z0-9_+\-]+)+)$", target)
+    return m.group(1) if m else ""
+
+
+WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+
+
+def repeat_rule(kind, count, until, start, all_day):
+    """An RRULE of the shapes Proton accepts (the bridge refuses others), or "" for none."""
+    kind = (kind or "").strip()
+    if kind in ("", "none"):
+        return ""
+    day = WEEKDAYS[start.weekday()]
+    rules = {"daily": "FREQ=DAILY", "weekly": f"FREQ=WEEKLY;BYDAY={day}",
+             "biweekly": f"FREQ=WEEKLY;INTERVAL=2;BYDAY={day}",
+             "weekdays": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "monthly": f"FREQ=MONTHLY;BYMONTHDAY={start.day}",
+             "yearly": "FREQ=YEARLY"}
+    if kind == "monthly-nth":
+        nth = (start.day - 1) // 7 + 1
+        rule = f"FREQ=MONTHLY;BYDAY={day};BYSETPOS={-1 if nth == 5 else nth}"
+    elif kind in rules:
+        rule = rules[kind]
+    else:
+        raise ValueError("unknown repeat: " + kind)
+    if kind == "weekdays" and start.weekday() > 4:
+        raise ValueError("\"Every weekday\" has to start on a weekday")
+    if count:
+        n = int(count) if count.isdigit() else 0
+        if not 1 <= n <= 49:
+            raise ValueError("Proton repeats an event at most 49 times")
+        rule += f";COUNT={n}"
+    elif until:
+        try:
+            u = dt.date.fromisoformat(until)
+        except ValueError:
+            raise ValueError("the repeat end date isn't valid")
+        if u < start.date():
+            raise ValueError("the repeat ends before the event starts")
+        if u > dt.date(2037, 12, 31):
+            raise ValueError("Proton repeats events until 2037 at the latest")
+        if all_day:
+            rule += f";UNTIL={u:%Y%m%d}"
+        else:   # the end of that day here, in UTC
+            last = dt.datetime.combine(u, dt.time(23, 59, 59)).astimezone()
+            rule += f";UNTIL={last.astimezone(UTC):%Y%m%dT%H%M%SZ}"
+    return rule
+
+
+def alarm_lines(spec, title):
+    """VALARM lines for "15" (minutes before), "0" (at the start), "-540" (all day: 9:00 that day)…"""
+    lines = []
+    for part in [p.strip() for p in (spec or "").split(",") if p.strip()][:10]:
+        if not re.fullmatch(r"-?\d+", part):
+            raise ValueError("a reminder isn't a number of minutes")
+        m = int(part)
+        if m > 7000 * 24 * 60 or m < -(24 * 60 - 1):
+            raise ValueError("a reminder is too far from the event")
+        a = abs(m)
+        d, rest = divmod(a, 24 * 60)
+        h, mi = divmod(rest, 60)
+        dur = "P" + (f"{d}D" if d else "") + ("T" + (f"{h}H" if h else "") + (f"{mi}M" if mi else "") if rest else "")
+        if dur == "P":
+            dur = "PT0S"
+        lines += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{ics_text(title)}",
+                  "TRIGGER:" + ("-" if m > 0 else "") + dur, "END:VALARM"]
+    return lines
 
 
 def bridge_login():

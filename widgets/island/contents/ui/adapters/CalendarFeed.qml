@@ -86,7 +86,9 @@ Item {
         function iso(d) { return Qt.formatDateTime(d, "yyyy-MM-ddTHH:mm:ss") }   // local time, no zone
         var a = ["bridge-add", "--calendar", ev.calendar || "", "--title", ev.title, "--start", iso(ev.start),
                  "--end", ev.end ? iso(ev.end) : "", "--all-day", ev.allDay ? "1" : "0",
-                 "--location", ev.location || "", "--notes", ev.notes || ""]
+                 "--location", ev.location || "", "--notes", ev.notes || "",
+                 "--repeat", ev.repeat || "", "--repeat-count", ev.repeatCount ? String(ev.repeatCount) : "",
+                 "--repeat-until", ev.repeatUntil || "", "--alarm", ev.alarm !== undefined && ev.alarm !== null ? String(ev.alarm) : ""]
         helper.run(a, function (r) {
             if (r && r.ok) refreshSoon.start()
             if (callback) callback(r || { error: "no answer" })

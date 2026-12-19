@@ -46,6 +46,25 @@ Item {
     property int addCal: 0
     property string addError: ""
     property bool saving: false
+    // More options (the slider icon): repeat, how many days, reminder, notes.
+    property bool addMore: false
+    property string addRepeat: ""             // "" | daily | weekdays | weekly | biweekly | monthly | monthly-nth | yearly
+    property int addRepeatCount: 0            // 0 = for ever (Proton: at most 49)
+    property int addDays: 1                   // all-day events: how many days
+    property var addAlarm: null               // minutes before the start; null = the calendar's default
+    readonly property var repeatChoices: [
+        { id: "", label: "Once" }, { id: "daily", label: "Daily" }, { id: "weekdays", label: "Weekdays" },
+        { id: "weekly", label: "Weekly" }, { id: "biweekly", label: "Every 2 weeks" },
+        { id: "monthly", label: "Monthly" }, { id: "monthly-nth", label: nthLabel(selected) }, { id: "yearly", label: "Yearly" }]
+    readonly property var alarmChoices: addAllDay
+        ? [{ v: null, label: "Default" }, { v: -540, label: "9:00 that day" }, { v: 900, label: "9:00 the day before" },
+           { v: 9540, label: "A week before" }]
+        : [{ v: null, label: "Default" }, { v: 0, label: "At the start" }, { v: 10, label: "10 min" }, { v: 30, label: "30 min" },
+           { v: 60, label: "1 hour" }, { v: 1440, label: "1 day" }]
+    function nthLabel(d) {   // "Monthly, 3rd Sat" / "Monthly, last Sat"
+        var n = Math.floor((d.getDate() - 1) / 7) + 1
+        return "Monthly, " + (n === 5 ? "last" : ["1st", "2nd", "3rd", "4th"][n - 1]) + " " + d.toLocaleDateString(Qt.locale(), "ddd")
+    }
     function parseTime(t) {   // "9", "930", "9:30", "14.30" → minutes, or -1
         var m = String(t).trim().match(/^([01]?\d|2[0-3])(?:[:.]?([0-5]\d))?$/)
         return m ? parseInt(m[1]) * 60 + (m[2] ? parseInt(m[2]) : 0) : -1
@@ -57,7 +76,18 @@ Item {
         addStart.text = ("0" + Math.floor(next / 60)).slice(-2) + ":00"
         addEnd.text = ("0" + Math.floor(Math.min(next + 60, 23 * 60 + 59) / 60)).slice(-2) + (next + 60 > 23 * 60 + 59 ? ":59" : ":00")
         addAllDay = false; addError = ""
-        if (quickField.text.trim()) addTitle.text = quickField.text.trim()
+        addMore = false; addRepeat = ""; addRepeatCount = 0; addDays = 1; addAlarm = null; addNotes.text = ""
+        // Typed something like "9-10:30 Standup" in the quick field? Carry it over.
+        var q = quickField.text.trim()
+        var m = q.match(/^([01]?\d|2[0-3])(?:[:.]([0-5]\d))?(?:\s*[-–]\s*([01]?\d|2[0-3])(?:[:.]([0-5]\d))?)?\s+(.+)$/)
+        if (m && !m[2] && m[3] === undefined) m = null
+        if (m) {
+            var two = function (n) { return ("0" + n).slice(-2) }
+            addStart.text = two(parseInt(m[1])) + ":" + (m[2] || "00")
+            addEnd.text = m[3] !== undefined ? two(parseInt(m[3])) + ":" + (m[4] || "00")
+                                            : two(Math.min(23, parseInt(m[1]) + 1)) + ":" + (m[2] || "00")
+            addTitle.text = m[5].trim()
+        } else if (q) addTitle.text = q
         adding = true
         addTitle.forceActiveFocus()
     }
@@ -90,18 +120,27 @@ Item {
         addCal = Math.max(0, d)
     }
     onCanAddChanged: if (canAdd) pickDefaultCal()
+    onAddAllDayChanged: addAlarm = null
 
     function saveEvent() {
         var title = addTitle.text.trim()
         if (!title) { addError = "Give it a title"; return }
         var s0 = parseTime(addStart.text), s1 = parseTime(addEnd.text)
         if (!addAllDay && (s0 < 0 || s1 < 0)) { addError = "Times look like 9:30 or 14:00"; return }
-        if (!addAllDay && s1 <= s0) { addError = "The end is before the start"; return }
+        if (!addAllDay && s1 === s0) { addError = "The start and end are the same"; return }
+        if (addRepeat === "weekdays" && (selected.getDay() === 0 || selected.getDay() === 6)) {
+            addError = "\"Weekdays\" has to start on a weekday"; return
+        }
         var cal = feed.writableCalendars[addCal]
+        // An end before the start runs past midnight (22:00 – 01:00).
+        var end = addAllDay ? new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + addDays)
+                            : (s1 > s0 ? at(s1) : new Date(at(s1).getTime() + 86400000))
         saving = true; addError = ""
         feed.addEvent({
             calendar: cal ? cal.href : "", title: title, allDay: addAllDay,
-            start: addAllDay ? at(0) : at(s0), end: addAllDay ? null : at(s1), location: addLocation.text.trim()
+            start: addAllDay ? at(0) : at(s0), end: end, location: addLocation.text.trim(),
+            notes: addNotes.text.trim(), repeat: addRepeat, repeatCount: addRepeat ? addRepeatCount : 0,
+            alarm: addAlarm
         }, function (r) {
             saving = false
             if (r.error) addError = "Couldn't add: " + r.error
@@ -290,35 +329,61 @@ Item {
             }
 
             // ---------------- Add event form (replaces the list while open) ----------------
-            ColumnLayout {
+            // The day is the one picked in the month on the left. The slider icon shows more options:
+            // how many days, repeat, reminder and notes.
+            Flickable {
+                id: formFlick
                 visible: page.adding
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.topMargin: 8
+                clip: true
+                contentHeight: form.implicitHeight
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+
+            ColumnLayout {
+                id: form
+                width: formFlick.width
                 spacing: 6
 
-                Rectangle {
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 32
-                    radius: 10
-                    color: Look.surface1
-                    border.width: Look.panes ? 1 : 0
-                    border.color: Look.paneEdge
-                    QQC2.TextField {
-                        id: addTitle
-                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8
-                        placeholderText: "Title"
-                        placeholderTextColor: Look.text3
-                        color: Look.text
-                        font.pixelSize: Look.fs(13); font.weight: Font.Medium
-                        background: null; leftPadding: 0
-                        onAccepted: page.saveEvent()
-                        Keys.onEscapePressed: page.adding = false
+                    spacing: 6
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 32
+                        radius: 10
+                        color: Look.surface1
+                        border.width: Look.panes ? 1 : 0
+                        border.color: Look.paneEdge
+                        QQC2.TextField {
+                            id: addTitle
+                            anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8
+                            placeholderText: "Title"
+                            placeholderTextColor: Look.text3
+                            color: Look.text
+                            font.pixelSize: Look.fs(13); font.weight: Font.Medium
+                            background: null; leftPadding: 0
+                            onAccepted: page.saveEvent()
+                            Keys.onEscapePressed: page.adding = false
+                        }
+                    }
+                    IconButton {
+                        size: 30; iconSize: 15
+                        icon: "configure"
+                        filled: page.addMore; fillColor: Look.brand
+                        tip: page.addMore ? "Fewer options" : "More options: repeat, several days, reminder, notes"
+                        onClicked: page.addMore = !page.addMore
                     }
                 }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
+                    Text {
+                        text: page.selected.toLocaleDateString(Qt.locale(), "ddd d MMM")
+                        font.pixelSize: Look.fs(12); font.weight: Font.Medium; color: Look.text
+                    }
                     Rectangle {
                         id: addStartBox
                         visible: !page.addAllDay
@@ -350,6 +415,12 @@ Item {
                             Keys.onEscapePressed: page.adding = false
                         }
                     }
+                    Text {   // 22:00 – 01:00 runs into the next day
+                        visible: !page.addAllDay && page.parseTime(addEnd.text) >= 0
+                                 && page.parseTime(addEnd.text) < page.parseTime(addStart.text)
+                        text: "next day"
+                        font.pixelSize: Look.fs(10); color: Look.text3
+                    }
                     PillButton {
                         text: "All day"
                         primary: page.addAllDay; accent: Look.brand
@@ -374,8 +445,134 @@ Item {
                         Keys.onEscapePressed: page.adding = false
                     }
                 }
-                RowLayout {
+
+                // ---- More options ----
+                GridLayout {
+                    visible: page.addMore
                     Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: 10; rowSpacing: 6
+
+                    Text {
+                        visible: page.addAllDay
+                        text: "Days"; font.pixelSize: Look.fs(11); color: Look.text2
+                    }
+                    RowLayout {
+                        visible: page.addAllDay
+                        spacing: 4
+                        PillButton { text: "−"; pillHeight: 22; pixelSize: 12; enabled: page.addDays > 1; onClicked: page.addDays-- }
+                        Text {
+                            Layout.minimumWidth: 18; horizontalAlignment: Text.AlignHCenter
+                            text: page.addDays; font.pixelSize: Look.fs(12); font.features: Look.tnum; color: Look.text
+                        }
+                        PillButton { text: "+"; pillHeight: 22; pixelSize: 12; enabled: page.addDays < 60; onClicked: page.addDays++ }
+                        Text {
+                            visible: page.addDays > 1
+                            text: "until " + new Date(page.selected.getFullYear(), page.selected.getMonth(), page.selected.getDate() + page.addDays - 1)
+                                             .toLocaleDateString(Qt.locale(), "ddd d MMM")
+                            font.pixelSize: Look.fs(11); color: Look.text3
+                        }
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignTop; Layout.topMargin: 4
+                        text: "Repeat"; font.pixelSize: Look.fs(11); color: Look.text2
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Repeater {
+                            model: page.repeatChoices
+                            PillButton {
+                                required property var modelData
+                                text: modelData.label
+                                primary: page.addRepeat === modelData.id; accent: Look.brand
+                                pillHeight: 22; pixelSize: 10
+                                onClicked: page.addRepeat = modelData.id
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: page.addRepeat.length > 0
+                        text: "Ends"; font.pixelSize: Look.fs(11); color: Look.text2
+                    }
+                    RowLayout {
+                        visible: page.addRepeat.length > 0
+                        spacing: 4
+                        PillButton {
+                            text: "Never"
+                            primary: page.addRepeatCount === 0; accent: Look.brand
+                            pillHeight: 22; pixelSize: 10
+                            onClicked: page.addRepeatCount = 0
+                        }
+                        PillButton {
+                            text: "After"
+                            primary: page.addRepeatCount > 0; accent: Look.brand
+                            pillHeight: 22; pixelSize: 10
+                            onClicked: if (page.addRepeatCount === 0) page.addRepeatCount = 10
+                        }
+                        PillButton {
+                            text: "−"; pillHeight: 22; pixelSize: 12
+                            enabled: page.addRepeatCount > 2
+                            onClicked: page.addRepeatCount--
+                        }
+                        Text {
+                            Layout.minimumWidth: 18; horizontalAlignment: Text.AlignHCenter
+                            text: page.addRepeatCount > 0 ? page.addRepeatCount : "–"
+                            font.pixelSize: Look.fs(12); font.features: Look.tnum; color: Look.text
+                        }
+                        PillButton {
+                            text: "+"; pillHeight: 22; pixelSize: 12
+                            enabled: page.addRepeatCount < 49
+                            onClicked: page.addRepeatCount = Math.max(2, page.addRepeatCount + 1)
+                        }
+                        Text { text: "times"; font.pixelSize: Look.fs(11); color: Look.text3 }
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignTop; Layout.topMargin: 4
+                        text: "Reminder"; font.pixelSize: Look.fs(11); color: Look.text2
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Repeater {
+                            model: page.alarmChoices
+                            PillButton {
+                                required property var modelData
+                                text: modelData.label
+                                primary: page.addAlarm === modelData.v; accent: Look.brand
+                                pillHeight: 22; pixelSize: 10
+                                onClicked: page.addAlarm = modelData.v
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    visible: page.addMore
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.max(26, addNotes.implicitHeight + 6)
+                    radius: 8
+                    color: Look.surface1
+                    QQC2.TextArea {
+                        id: addNotes
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 8
+                        placeholderText: "Notes (optional)"
+                        placeholderTextColor: Look.text3
+                        color: Look.text; font.pixelSize: Look.fs(12)
+                        background: null; leftPadding: 0; topPadding: 5; bottomPadding: 5
+                        wrapMode: TextEdit.Wrap
+                        Keys.onEscapePressed: page.adding = false
+                    }
+                }
+
+            }
+            }
+                RowLayout {
+                    visible: page.adding
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
                     spacing: 6
                     // Calendar: click to cycle through the ones the bridge can write to.
                     Rectangle {
@@ -425,15 +622,13 @@ Item {
                     }
                 }
                 Text {
-                    visible: page.addError.length > 0
+                    visible: page.adding && page.addError.length > 0
                     Layout.fillWidth: true
                     text: page.addError
                     color: Look.red
                     font.pixelSize: Look.fs(11)
                     wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                 }
-                Item { Layout.fillHeight: true }
-            }
 
             ListView {
                 id: events
@@ -553,7 +748,7 @@ Item {
                 QQC2.TextField {
                     id: quickField
                     anchors.left: quickDot.right; anchors.leftMargin: 4
-                    anchors.right: quickPlus.left; anchors.rightMargin: 6
+                    anchors.right: quickMore.left; anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
                     placeholderText: "Add event · e.g. 14:30 Dentist"
                     placeholderTextColor: Look.text3
@@ -567,6 +762,15 @@ Item {
                     Keys.onEscapePressed: text = ""
                 }
                 IconButton {
+                    id: quickMore
+                    anchors.right: quickPlus.left; anchors.rightMargin: 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 24; iconSize: 13
+                    icon: "configure"
+                    tip: "More options: times, all day, repeat, reminder, notes"
+                    onClicked: { page.startAdding(); page.addMore = true }
+                }
+                IconButton {
                     id: quickPlus
                     anchors.right: parent.right; anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
@@ -574,7 +778,7 @@ Item {
                     icon: "list-add-symbolic"
                     filled: true; fillColor: Look.brand
                     opacity: page.quickSaving ? 0.5 : 1
-                    tip: quickField.text.trim() ? "Add to " + (quickPill.cal ? quickPill.cal.name : "Proton") : "More options"
+                    tip: quickField.text.trim() ? "Add to " + (quickPill.cal ? quickPill.cal.name : "Proton") : "New event…"
                     onClicked: if (!page.quickSaving) page.quickAdd()
                 }
             }

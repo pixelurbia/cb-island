@@ -101,7 +101,7 @@ notifications) on the left; animated music bars (or a moon for Do Not Disturb) o
 | **Notifications** | Your recent notifications as cards, with Clear All and a Do Not Disturb switch. |
 | **Focus** | A Pomodoro-style timer: work and break lengths, quick 1/5/10/15-minute timers. Alerts when a phase ends. |
 | **Reminders** | A checklist. Type `14:30 Call the bank` to get an alert at that time; anything else becomes a to-do. |
-| **Calendar** | A compact month on the left (dots on days with events); the selected day's events on the right, in their calendar's colour, with a **Join** button for video meetings. The globe button opens the full calendar in your browser (Proton Calendar, or the site of your first calendar link; Settings → Connections → Open in browser to set your own). **+** adds an event to a Proton calendar (with the bridge). Alerts a few minutes before events. |
+| **Calendar** | A compact month on the left (dots on days with events); the selected day's events on the right, in their calendar's colour, with a **Join** button for video meetings. The globe button opens the full calendar in your browser (Proton Calendar, or the site of your first calendar link; Settings → Connections → Open in browser to set your own). **+** adds an event to a Proton calendar (with the bridge); the slider icon next to it opens the full form: times (an end before the start runs past midnight) or all day over several days, repeat (daily, weekdays, weekly, every 2 weeks, monthly by date or weekday, yearly; for ever or a number of times, up to Proton's 49), a reminder, and notes. Alerts a few minutes before events. |
 | **Weather** | Now (temperature, conditions, high/low, feels-like, humidity, wind), the next 8 hours and the next 6 days. From Open-Meteo (free, no account); set your town in Settings → Connections. |
 | **System** | CPU (with a mini graph), memory, GPU and network. Click a card for its details and the apps using it most: every core, the processor's speed and temperature; memory, cache and swap; each graphics card's load, temperature, power and video memory by app; each connection's speed and address, and the apps with connections open. |
 | **Ask** | Prompt Claude Code, another command-line AI, or a local model, and read the answer in the island. Enter sends, Shift+Enter adds a line. With Claude Code the chat is a real session: **Terminal** or **Claude app** continues it there (`claude --resume`). Drag the handle at the bottom to make the tab taller. The terminal button opens a shell (new Konsole tab) in the Ask working folder. |
@@ -456,6 +456,12 @@ If notifications are still off afterwards, see *Notifications stopped* above.
 
 ## Change log
 Newest first. Times are local (Pacific).
+
+**2026-12-19**
+- Version 0.3.6. **Calendar:** a slider icon next to the add-event field opens more options: start and end
+  times, all day over several days, repeat (daily, weekdays, weekly, every 2 weeks, monthly, yearly; for ever or
+  a number of times), a reminder and notes. Repeating events are saved in your time zone, so they keep their
+  time across daylight saving.
 
 **2026-12-17**
 - Version 0.3.5. General: **Mouse wheel changes tabs** is now a setting, off by default (scrolling over the
